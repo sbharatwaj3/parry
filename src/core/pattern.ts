@@ -26,6 +26,8 @@ export interface PatternOptions {
   boss?: BossDef;
   /** Most enemies on screen at once. */
   maxFoes?: number;
+  /** Send everyone from one side. The title demo does this to keep off the menu. */
+  only?: Side;
   /** Close the round with a marked final strike. */
   finale?: boolean;
 }
@@ -130,6 +132,7 @@ export class Pattern {
   }
 
   private pickSide(): Side {
+    if (this.opt.only) return this.opt.only;
     this.lastSide = this.rng.chance(0.62) ? other(this.lastSide) : this.lastSide;
     return this.lastSide;
   }

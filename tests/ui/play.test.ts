@@ -57,6 +57,7 @@ describe('results', () => {
     click('daily', 'begin');
     fight(done, () => null);
     expect(text()).toMatch(/You fell at/);
+    expect(text()).toMatch(/dojo lets you slow time/);
     expect(document.querySelector('.replay')).toBeNull();
     expect(find('again')!.textContent).toBe('Play again, 2 left');
     click('again');

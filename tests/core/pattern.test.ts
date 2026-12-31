@@ -4,7 +4,7 @@ import { STAGES, stagePattern } from '../../src/core/campaign';
 import { WEEKDAY_NAMES, dailyPattern, keyFromIndex, dayIndex } from '../../src/core/daily';
 import { ENEMIES, ENEMY_KINDS, leadFor } from '../../src/core/enemies';
 import { MIN_GAP_MS, MIN_TELEGRAPH_MS } from '../../src/core/judge';
-import { LESSONS, RUSH, dojoPattern, endlessPattern, lessonPattern, rushPattern } from '../../src/core/modes';
+import { LESSONS, RUSH, dojoPattern, endlessPattern, lessonPattern, rushPattern, demoPattern } from '../../src/core/modes';
 import { Pattern, pace } from '../../src/core/pattern';
 import { Rng } from '../../src/core/rng';
 import type { EnemyKind } from '../../src/core/types';
@@ -114,6 +114,11 @@ describe('building a pattern', () => {
   });
   it('a dojo with one enemy brings only that enemy', () => {
     for (const k of ENEMY_KINDS) expect(new Set(upTo(dojoPattern(k, 'o'), 60000).foes.map((f) => f.kind))).toEqual(new Set([k]));
+  });
+  it('the title demo keeps to the right, clear of the menu', () => {
+    const p = upTo(demoPattern('2026-12-31'), 120000);
+    fair(p);
+    expect(new Set(p.attacks.map((a) => a.side))).toEqual(new Set(['right']));
   });
   it('bosses fight alone', () => {
     const p = stagePattern(STAGES[19]!);

@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 const nodeGlobals = Object.fromEntries(
-  ['process', 'console', 'URL', 'setTimeout', 'clearTimeout', 'fetch', 'Buffer', 'require', '__dirname', 'exports', 'performance', 'KeyboardEvent', 'requestAnimationFrame', 'cancelAnimationFrame', 'location', 'innerWidth', 'structuredClone'].map((g) => [g, 'readonly']),
+  ['process', 'console', 'URL', 'setTimeout', 'clearTimeout', 'fetch', 'Buffer', 'require', '__dirname', 'exports', 'performance', 'KeyboardEvent', 'requestAnimationFrame', 'cancelAnimationFrame', 'location', 'innerWidth', 'scrollX', 'scrollY', 'visualViewport', 'structuredClone'].map((g) => [g, 'readonly']),
 );
 
 export default tseslint.config(

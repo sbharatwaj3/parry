@@ -33,6 +33,16 @@ export interface Moment {
 }
 
 export const HITSTOP_MS = 88;
+/** Frames looked at before deciding the picture is too sharp for this device. */
+const JUDGE_FRAMES = 60;
+const SLOW_FRAME_MS = 21;
+
+/** Sharpness to use after seeing these frame gaps: one notch lower when most of them ran late. */
+export function sharpness(now: number, gaps: readonly number[]): number {
+  if (gaps.length < JUDGE_FRAMES) return now;
+  const mid = [...gaps].sort((a, b) => a - b)[gaps.length >> 1]!;
+  return mid > SLOW_FRAME_MS ? Math.max(1, now - 0.5) : now;
+}
 
 /** Joins the sim to the screen, the speakers and the clock. */
 export class Runner {
@@ -55,6 +65,9 @@ export class Runner {
   private w = 1;
   private h = 1;
   private paused = false;
+  /** Pixel density cap. Drops on devices that cannot keep up. */
+  private sharp = 2;
+  private recent: number[] = [];
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly ctx: CanvasRenderingContext2D, private readonly audio: AudioEngine) {
     this.scene = new Scene(ctx);
@@ -65,7 +78,7 @@ export class Runner {
     this.w = Math.max(1, box.width);
     this.h = Math.max(1, box.height);
     // Past 2x the extra pixels cost frames and cannot be seen.
-    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    const dpr = Math.min(this.sharp, globalThis.devicePixelRatio || 1);
     this.canvas.width = Math.round(this.w * dpr);
     this.canvas.height = Math.round(this.h * dpr);
     this.scene.resize(this.w, this.h, dpr);
@@ -179,7 +192,16 @@ export class Runner {
       const lost = new GameClock(wall, this.lastT, this.session.rate ?? 1);
       this.clock = lost;
     }
+    this.recent.push(now - this.lastPerf);
     this.lastPerf = now;
+    if (this.recent.length >= JUDGE_FRAMES) {
+      const next = sharpness(this.sharp, this.recent);
+      this.recent = [];
+      if (next < this.sharp) {
+        this.sharp = next;
+        if ((globalThis.devicePixelRatio || 1) > next) this.resize();
+      }
+    }
     this.update(now, dt);
   };
 

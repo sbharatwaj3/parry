@@ -8,6 +8,11 @@ export function endlessPattern(seed: string): Pattern {
   return new Pattern({ seed: `parry-endless-${seed}`, duration: Infinity, from: 0.05, to: 1.2, climb: 170000 });
 }
 
+/** The duel behind the title menu. */
+export function demoPattern(seed: string): Pattern {
+  return new Pattern({ seed: `parry-demo-${seed}`, duration: Infinity, from: 0.25, to: 0.6, climb: 60000, only: 'right' });
+}
+
 export function dojoPattern(kind: EnemyKind | 'mixed', seed: string): Pattern {
   return new Pattern({
     seed: `parry-dojo-${seed}`, duration: Infinity, from: 0.3, to: 0.45, climb: 120000,

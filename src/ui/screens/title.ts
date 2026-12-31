@@ -1,6 +1,6 @@
 import { WEEKDAY_MOOD, WEEKDAY_NAMES, dayNumber, weekday } from '../../core/daily';
 import { nextStage } from '../../core/campaign';
-import { endlessPattern } from '../../core/modes';
+import { demoPattern } from '../../core/modes';
 import { dailyStreak, triesLeft } from '../../core/save';
 import { DAY_THEMES } from '../../render/backdrop';
 import { TITLE_H, TITLE_W, drawTitle } from '../../render/title';
@@ -76,7 +76,7 @@ export function titleView(app: App): View {
     if (!r) return;
     r.scene.setAside(true);
     r.start({
-      config: { pattern: endlessPattern(`demo-${today}`), safe: true },
+      config: { pattern: demoPattern(today), safe: true },
       theme: DAY_THEMES[wd]!, title: '', demo: { sigma: 15, lapse: 0, bait: 0 }, showHud: false, silent: true,
     });
   };
