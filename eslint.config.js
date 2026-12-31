@@ -30,6 +30,13 @@ export default tseslint.config(
     },
   },
   {
+    files: ['tests/**/*.ts'],
+    rules: {
+      // fast-check 5 reports through a promise: without await, a failure gets lost.
+      'no-restricted-syntax': ['error', { selector: "ExpressionStatement > CallExpression[callee.object.name='fc'][callee.property.name='assert']", message: 'Await fc.assert.' }],
+    },
+  },
+  {
     files: ['**/*.mjs', '**/*.cjs'],
     languageOptions: { globals: { ...nodeGlobals, window: 'readonly', document: 'readonly', localStorage: 'readonly' } },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
