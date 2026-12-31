@@ -1,25 +1,54 @@
 import './style.css';
-import { Pattern } from './core/pattern';
-import { AudioEngine } from './game/audio';
-import { Runner } from './game/runner';
-import type { Action, EnemyKind } from './core/types';
+import { App } from './ui/app';
+import { SAVE_KEY } from './core/save';
 
-const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
-const audio = new AudioEngine();
-const runner = new Runner(canvas, canvas.getContext('2d')!, audio);
-const q = new URLSearchParams(location.search);
-const keys: Record<string, Action> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'low', Space: 'dodge', KeyA: 'left', KeyD: 'right', KeyS: 'low' };
-addEventListener('keydown', (e) => {
-  audio.unlock();
-  const a = keys[e.code];
-  if (a && !e.repeat) runner.press(a, e.timeStamp);
+const boot = document.querySelector<HTMLElement>('#boot')!;
+let failed = false;
+
+/** Last line of defence: say what happened and offer a way on. */
+function fail(error: unknown): void {
+  if (failed) return;
+  failed = true;
+  console.error(error);
+  const say = document.createElement('span');
+  say.textContent = 'Something went wrong and the round could not go on. Reloading usually fixes it. Your save is still here.';
+  const acts = document.createElement('div');
+  acts.className = 'acts';
+  const reload = document.createElement('button');
+  reload.textContent = 'Reload';
+  reload.onclick = () => location.reload();
+  const reset = document.createElement('button');
+  reset.textContent = 'Reset save and reload';
+  reset.onclick = () => {
+    if (!confirm('This clears all scores and settings. Continue?')) return;
+    try {
+      localStorage.removeItem(SAVE_KEY);
+    } catch {
+      // Storage is blocked, so there is nothing to clear.
+    }
+    location.reload();
+  };
+  acts.append(reload, reset);
+  boot.replaceChildren(say, acts);
+  boot.setAttribute('role', 'alert');
+  boot.hidden = false;
+  document.body.append(boot);
+}
+
+window.addEventListener('error', (e) => {
+  if (e.error) fail(e.error);
 });
-addEventListener('resize', () => runner.resize());
-const kinds = (q.get('kinds') ?? 'slasher').split(',') as EnemyKind[];
-void document.fonts.load('30px "Reggae One"').then(() => {
-  runner.start({
-    config: { pattern: new Pattern({ seed: 'proto', duration: Infinity, from: Number(q.get('x') ?? 0.2), to: 1, kinds }) },
-    theme: (q.get('theme') ?? 'hills') as 'hills', title: 'Proto', ...(q.has('demo') ? { demo: { sigma: Number(q.get('sigma') ?? 0), lapse: Number(q.get('lapse') ?? 0), bait: 0 } } : {}),
-  });
-});
-(globalThis as Record<string, unknown>).runner = runner;
+window.addEventListener('unhandledrejection', (e) => fail(e.reason));
+
+async function main(): Promise<void> {
+  const fonts = Promise.all([document.fonts.load('40px "Reggae One"'), document.fonts.load('700 16px "Zen Kaku"'), document.fonts.load('500 16px "Zen Kaku"')]);
+  // A missing font is not worth waiting for.
+  await Promise.race([fonts.catch(() => undefined), new Promise((r) => setTimeout(r, 2500))]);
+  const app = new App(document.querySelector<HTMLElement>('#ui')!, document.querySelector<HTMLCanvasElement>('#stage')!);
+  app.start();
+  if (!failed) boot.remove();
+  // Handle for the browser test scripts in e2e/.
+  (globalThis as { parry?: App }).parry = app;
+}
+
+main().catch(fail);

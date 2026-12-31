@@ -106,7 +106,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, w: number, h: number, sim
     ctx.scale(kick, kick);
     text(ctx, String(hud.combo), 0, size * 0.34, size, hud.combo >= 50 ? RED : INK, 'center');
     ctx.restore();
-    text(ctx, `×${multiplier(hud.combo).toFixed(1)}`, cx, cy + size * 0.34 + (small ? 24 : 30), small ? 18 : 23, hud.combo >= 50 ? RED : INK, 'center');
+    if (multiplier(hud.combo) >= 1.05) text(ctx, `×${multiplier(hud.combo).toFixed(1)}`, cx, cy + size * 0.34 + (small ? 24 : 30), small ? 18 : 23, hud.combo >= 50 ? RED : INK, 'center');
   } else if (hud.broken >= 5 && hud.now - hud.brokenAt < 700) {
     const u = (hud.now - hud.brokenAt) / 700;
     ctx.save();

@@ -1,5 +1,6 @@
 import { ENEMIES } from '../core/enemies';
 import { COUNTER_MS, DODGE_MS, type Sim, type SimEvent } from '../core/sim';
+import type { Versus, VsEvent } from '../core/versus';
 import type { Attack, EnemyKind, Foe, Side } from '../core/types';
 import { paintBackdrop, type Theme } from './backdrop';
 import {
@@ -62,6 +63,8 @@ export class Scene {
   private dpr = 1;
   private s = 1;
   private gy = 1;
+  private cx = 1;
+  private aside = false;
   private back: HTMLCanvasElement | null = null;
   private theme: Theme = 'hills';
   private splats: Splat[] = [];
@@ -82,6 +85,8 @@ export class Scene {
   private zoomHold = 0;
   private clock = 0;
   private seed = 1;
+  private readonly duelActs: [{ pose: PoseName; at: number }, { pose: PoseName; at: number }] = [{ pose: 'ready', at: -1e9 }, { pose: 'ready', at: -1e9 }];
+  private readonly duelRibbons = [new Ribbon(8, 12), new Ribbon(8, 12)] as const;
   private readonly fallen = new Map<number, number>();
   private readonly swung = new Set<number>();
   private readonly glinted = new Set<string>();
@@ -98,9 +103,25 @@ export class Scene {
     this.w = w;
     this.h = h;
     this.dpr = dpr;
-    this.s = Math.min(h / 490, w / 610);
-    this.gy = h > w * 1.15 ? h * 0.66 : h * 0.8;
+    const tall = h > w * 1.15;
+    this.s = Math.min(h / 490, w / 610) * (this.aside && !tall ? 0.84 : 1);
+    // On the title page the duel moves aside to leave room for the menu.
+    this.gy = this.aside ? (tall ? h * 0.44 : h * 0.86) : tall ? h * 0.66 : h * 0.8;
+    this.cx = this.aside && !tall ? w * 0.68 : w / 2;
     this.back = null;
+  }
+
+  setAside(on: boolean): void {
+    if (this.aside === on) return;
+    this.aside = on;
+    this.resize(this.w, this.h, this.dpr);
+  }
+
+  /** Paper and scenery only, behind menu pages. */
+  still(): void {
+    if (!this.back) this.paintBack();
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (this.back) this.ctx.drawImage(this.back, 0, 0);
   }
 
   setTheme(theme: Theme): void {
@@ -119,6 +140,8 @@ export class Scene {
     this.act = 'ready';
     this.actAt = -1e9;
     this.shakeAmt = this.punch = this.zoomHold = 0;
+    this.duelActs[0] = { pose: 'ready', at: -1e9 };
+    this.duelActs[1] = { pose: 'ready', at: -1e9 };
     this.fallen.clear();
     this.swung.clear();
     this.glinted.clear();
@@ -187,7 +210,7 @@ export class Scene {
         this.punch = 1;
         this.punchDir = dir;
         if (!calm) this.shakeAmt = Math.max(this.shakeAmt, 7 + 5 * heat);
-        this.pop('Perfect', x + dir * 34, y - 118, 40 + 8 * heat, INK, 0.62);
+        this.pop('Perfect', x + dir * 98, y - 112, 36 + 7 * heat, INK, 0.55);
         break;
       }
       case 'good':
@@ -260,13 +283,18 @@ export class Scene {
   }
 
   private pop(text: string, x: number, y: number, size: number, color: string, life: number): void {
-    const lim = this.w / 2 / this.s - 70;
+    const lim = this.half() - 70;
     this.popups.push({ text, x: Math.max(-lim, Math.min(lim, x)), y, age: 0, size, color, life });
     if (this.popups.length > 5) this.popups.shift();
   }
 
+  /** World units from the hero to the nearer side of the screen. */
+  private half(): number {
+    return Math.min(this.cx, this.w - this.cx) / this.s;
+  }
+
   private archerX(): number {
-    return Math.min(395, this.w / 2 / this.s - 46);
+    return Math.min(395, this.half() - 46);
   }
 
   /** `t` is round time and may run on after the round ends. `dt` is real seconds. */
@@ -289,7 +317,7 @@ export class Scene {
     const shake = this.options.shake && !calm ? this.shakeAmt : 0;
     const sx = noise(this.clock * 0.071) * shake + this.punchDir * 13 * push;
     const sy = noise(this.clock * 0.093 + 9) * shake * 0.7;
-    const cx = this.w / 2 - sx * this.s;
+    const cx = this.cx - sx * this.s;
     const cy = this.gy - sy * this.s;
     const k = this.s * zoom * this.dpr;
     const lift = (zoom - 1) * 120 * this.s;
@@ -318,6 +346,106 @@ export class Scene {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
+  /** Two-player duel. Seat 0 stands on the left in white, seat 1 on the right in black. */
+  renderVersus(v: Versus, t: number, dt: number, frozen: boolean, sashes: readonly [string, string]): void {
+    const { ctx } = this;
+    const step = frozen ? dt * 0.22 : dt;
+    this.clock += step * 1000;
+    if (!this.back) this.paintBack();
+    if (!frozen) this.shakeAmt = Math.max(0, this.shakeAmt - dt * (28 + this.shakeAmt * 4));
+    const shake = this.options.shake && !this.options.reducedMotion ? this.shakeAmt : 0;
+    const sx = noise(this.clock * 0.071) * shake;
+    this.still();
+    const k = this.s * this.dpr;
+    ctx.setTransform(k, 0, 0, k, (this.cx + sx * this.s) * this.dpr, this.gy * this.dpr);
+    const boil = this.options.reducedMotion ? 0 : boilFrame(this.clock);
+    this.drawDecals(step);
+    this.drawBursts(step);
+    const hot = this.options.colorSafe ? '#0a5fd6' : RED;
+    for (const seat of [0, 1] as const) {
+      const f = v.fighters[seat];
+      const act = this.duelActs[seat];
+      const d = seat === 0 ? 1 : -1;
+      const el = t - act.at;
+      let p: Pose = POSES.ready;
+      let x = -d * 96;
+      if (f.strike) {
+        const s = f.strike;
+        const swing = easeIn((t - (s.impact - 95)) / 95);
+        const poses = s.height === 'low' ? { a: POSES.sweepWind, b: POSES.sweepHit } : { a: POSES.slashWind, b: POSES.slashHit };
+        p = blend(blend(POSES.ready, poses.a, easeOut((t - s.start) / 210)), poses.b, swing);
+        x += d * 22 * swing;
+      } else if (el < 420) {
+        const pose = POSES[act.pose];
+        p = blend(pose, POSES.ready, easeOut((el - 170) / 230));
+        if (act.pose === 'hurt' || act.pose === 'stagger') x -= d * 24 * (1 - clamp01(el / 400));
+      }
+      if (v.over && f.lives <= 0) p = blend(POSES.hurt, POSES.kneel, easeOut((el - 200) / 300));
+      const white = seat === 0;
+      const look: Look = { body: white ? WHITE : INK, edge: white ? INK : PAPER, hat: white ? 'topknot' : 'crest', weapon: 'katana', size: 1, bulk: 1, sash: sashes[seat] };
+      const rib = this.duelRibbons[seat];
+      rib.update(x - d * 15, -p.hip[1] - 5, step, -d, this.clock / 1000);
+      rib.draw(ctx, sashes[seat], 12);
+      drawFigure(ctx, x, 0, d, p, look, boil);
+      if (f.strike && t >= f.strike.glint) {
+        const s = f.strike;
+        const low = s.height === 'low';
+        const u = clamp01((t - s.glint) / (s.impact - s.glint));
+        const r = 28 * (1 + 1.1 * Math.max(0, 1 - (t - s.glint) / 130));
+        ctx.beginPath();
+        starPath(ctx, x - d * 44, low ? -44 : -236, r * 1.3, r * 0.3, 4, u);
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = PAPER;
+        ctx.stroke();
+        ctx.fillStyle = hot;
+        ctx.fill();
+        if (t < s.impact + 60) {
+          const mark = { need: low ? 'low' : 'left', move: low ? 'sweep' : 'slash' } as const;
+          const y = low ? -40 : -138;
+          const rad = 19 + 98 * Math.max(0, 1 - u);
+          this.mark(mark, d * 24, y, 19, INK, 4.5);
+          this.mark(mark, d * 24, y, rad, PAPER, 10);
+          this.mark(mark, d * 24, y, rad, hot, 5);
+        }
+      }
+    }
+    this.drawSlashes(step);
+    this.drawParticles(step);
+    this.drawPopups(step);
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+  }
+
+  handleVersus(e: VsEvent, t: number): void {
+    const seatDir = (s: 0 | 1): 1 | -1 => (s === 0 ? 1 : -1);
+    if (e.type === 'parry') {
+      const d = seatDir(e.seat);
+      const y = e.height === 'low' ? -40 : -138;
+      this.duelActs[e.seat] = { pose: e.height === 'low' ? 'parryLow' : 'parryHigh', at: t };
+      this.duelActs[e.seat === 0 ? 1 : 0] = { pose: e.grade === 'perfect' ? 'stagger' : 'blocked', at: t };
+      if (e.grade === 'perfect') {
+        this.bursts.push({ x: 0, y, age: 0, life: 0.17, size: 126, seed: this.seed++, kind: 'impact' });
+        this.spray(0, y, d, 26, 1);
+        this.stain(d * 40, y, 0.9, INK, d);
+        this.shakeAmt = 9;
+      } else this.spray(0, y, d, 9, 0.6);
+      this.bursts.push({ x: 0, y, age: 0, life: 0.4, size: e.grade === 'perfect' ? 190 : 70, seed: this.seed++, kind: 'ring' });
+      this.pop(e.grade === 'perfect' ? 'Perfect' : 'good', 0, y - 112, e.grade === 'perfect' ? 40 : 27, INK, 0.6);
+    } else if (e.type === 'hit') {
+      const d = seatDir(e.seat);
+      this.duelActs[e.seat] = { pose: 'hurt', at: t };
+      this.duelActs[e.seat === 0 ? 1 : 0] = { pose: e.height === 'low' ? 'sweepHit' : 'slashHit', at: t };
+      this.stain(-d * 120, -110, 1.1, e.seat === 0 ? RED : INK, -d);
+      this.spray(-d * 90, -110, -d, 16, 0.9);
+      this.shakeAmt = 14;
+      this.pop('hit', -d * 100, -246, 38, RED, 0.7);
+    } else if (e.type === 'whiff') {
+      this.duelActs[e.seat] = { pose: 'parryHigh', at: t - 120 };
+      this.pop('empty', -seatDir(e.seat) * 110, -240, 25, '#6b6255', 0.5);
+    } else if (e.type === 'feint') {
+      this.pop('feint', -seatDir(e.seat) * 110, -240, 25, '#6b6255', 0.5);
+    }
+  }
+
   private paintBack(): void {
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(this.w * this.dpr));
@@ -344,7 +472,7 @@ export class Scene {
     const { ctx } = this;
     const look = f.boss ? BOSS_LOOK : LOOKS[f.kind];
     const far = ENEMIES[f.kind].lane === 'far';
-    const edge = this.w / 2 / this.s + 150;
+    const edge = Math.max(this.cx, this.w - this.cx) / this.s + 150;
     const post = far ? this.archerX() : f.kind === 'heavy' ? 222 : 206;
 
     // Pick the strike this foe is busy with.
@@ -599,7 +727,7 @@ export class Scene {
       const far = a.move === 'arrow';
       const gx = far ? d * (this.archerX() - 40) : d * (a.move === 'overhead' ? 238 : a.move === 'sweep' ? 236 : a.move === 'thrust' ? 214 : 250);
       const gy = far ? -146 : a.move === 'overhead' ? -318 : a.move === 'sweep' ? -44 : a.move === 'thrust' ? -132 : -226;
-      const lim = this.w / 2 / this.s - 26;
+      const lim = this.half() - 26;
       const px = Math.max(-lim, Math.min(lim, gx));
       for (const f of a.fakes) {
         const u = (t - f) / 210;
@@ -652,7 +780,7 @@ export class Scene {
   }
 
   /** Telegraph shapes: circle for high, flat bar-ended oval for low, diamond for arrows. */
-  private mark(a: Attack, x: number, y: number, r: number, color: string, w: number): void {
+  private mark(a: Pick<Attack, 'need' | 'move'>, x: number, y: number, r: number, color: string, w: number): void {
     const { ctx } = this;
     ctx.beginPath();
     if (a.need === 'low') {
