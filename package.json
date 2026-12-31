@@ -1,0 +1,44 @@
+{
+  "name": "parry-game",
+  "version": "1.0.0",
+  "description": "Parry: a 90 second ink-brush duel. Wait for the glint, parry, strike back.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "bin": {
+    "parry": "bin/parry.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "src",
+    "public",
+    "index.html",
+    "vite.config.ts",
+    "tsconfig.json"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "node bin/parry.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run lint && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "fast-check": "^5.0.1",
+    "jsdom": "^31.3.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.79.0",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
