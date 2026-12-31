@@ -124,7 +124,9 @@ export class Pattern {
       return;
     }
     this.place(kind, specs, side, start, null, limit);
-    this.cursor = start + Math.round(((specs.length * 1000) / rate) * this.rng.range(0.8, 1.2)) + breath;
+    // The opening seconds leave more room, so nobody falls before they have settled in.
+    const settle = 1 + 1.1 * Math.max(0, 1 - this.cursor / 9000);
+    this.cursor = start + Math.round(((specs.length * 1000) / rate) * settle * this.rng.range(0.8, 1.2)) + breath;
   }
 
   private pickSide(): Side {
