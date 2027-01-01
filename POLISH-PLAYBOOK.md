@@ -100,10 +100,9 @@ Taken. Pick something else for a new game.
 | Dashline | needle and thread on felt | raspberry felt, cream thread, birch | Chango | an embroidery hoop and a card of thread bobbins |
 | One Corner | 16-bit arcade racing | pixel asphalt, grass, sunset | bitmap | a race board beside the road |
 | Gust | ship's signal flags | flag red, yellow, blue, white | Big Shoulders Stencil | a hoist of flags on a halyard |
-| Fathomkin | breeding creatures in a tide pool | deep teal, bioluminescent | its own | a shore of tanks |
-| Chalkboard | a real classroom slate | slate green, chalk | chalk hand | writing on the board |
-| Golden Hour Trails | low-sun hiking in 3D | straw, dusk violet | its own | trail cards |
-| Block Workshop | wooden blocks on a child's table | primary paint on wood | its own | a toy shelf |
+| Fathomkin | hydrographic sea chart | chart white, ink, navigator's magenta | Libre Caslon Text | panels of chart paper around a living sea |
+| Chalkboard | a coach's slate | slate grey, white and yellow chalk | chalk hand | no menu, the board itself |
+| Golden Hour Trails | 35 mm slides, seventies travel poster | dusk violet, straw, persimmon | Shrikhand | mounted slides under a ringed sun |
 
 ## 6. Clarity
 
