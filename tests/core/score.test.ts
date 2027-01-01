@@ -64,21 +64,21 @@ describe('score', () => {
 });
 
 describe('medals', () => {
-  it.each([[0, 'none'], [2499, 'none'], [2500, 'bronze'], [4999, 'bronze'], [5000, 'silver'], [7199, 'silver'], [7200, 'gold'], [10000, 'gold']] as const)('%i points is %s', (s, m) => {
+  it.each([[0, 'none'], [1999, 'none'], [2000, 'bronze'], [4999, 'bronze'], [5000, 'silver'], [7199, 'silver'], [7200, 'gold'], [10000, 'gold']] as const)('%i points is %s', (s, m) => {
     expect(medalFor(s, emptyTally(), true)).toBe(m);
   });
 
   it('Mirror needs every condition', () => {
     expect(isMirror(clean())).toBe(true);
-    for (const spoil of [{ bestCombo: 49 }, { damage: 1 }, { miss: 1 }, { late: 1 }, { timeMs: 89999 }, { survived: false }]) expect(isMirror(clean(spoil))).toBe(false);
+    for (const spoil of [{ good: 5 }, { damage: 1 }, { miss: 1 }, { late: 1 }, { timeMs: 89999 }, { survived: false }]) expect(isMirror(clean(spoil))).toBe(false);
   });
 
-  it('Mirror only ever comes with no hits and a combo of 50', async () => {
+  it('Mirror only ever comes with no hits and almost no slips', async () => {
     await fc.assert(fc.property(anyTally, n(10000), (t, s) => {
       if (medalFor(s, t, true) !== 'mirror') return;
       expect(t.damage).toBe(0);
       expect(t.miss).toBe(0);
-      expect(t.bestCombo).toBeGreaterThanOrEqual(50);
+      expect(t.good + t.dodged).toBeLessThanOrEqual(4);
       expect(t.timeMs).toBeGreaterThanOrEqual(90000);
     }), { numRuns: 500 });
   });

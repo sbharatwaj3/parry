@@ -30,7 +30,7 @@ export interface EnemyDef {
 
 /** Glint lead shrinks as the round heats up, but never below the minimum. */
 export function leadFor(base: number, x: number): number {
-  return Math.max(MIN_TELEGRAPH_MS + 20, Math.round(base * (1.14 - 0.26 * x)));
+  return Math.max(MIN_TELEGRAPH_MS + 20, Math.round(base * (1.36 - 0.4 * x)));
 }
 
 const follow = (lead: number, rng: Rng, x: number): number =>
@@ -39,7 +39,7 @@ const follow = (lead: number, rng: Rng, x: number): number =>
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   slasher: {
     kind: 'slasher',
-    name: 'Quick Slasher',
+    name: 'Jackal',
     hint: 'Short wind-up, one to three cuts. Parry toward its side.',
     lane: 'near',
     weight: (x) => 5 - 2 * x,
@@ -56,8 +56,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   },
   heavy: {
     kind: 'heavy',
-    name: 'Heavy Overhead',
-    hint: 'A long, slow wind-up. Do not swing until it glints.',
+    name: 'Great Ox',
+    hint: 'Long horns and a long, slow wind-up. Do not swing until it glints.',
     lane: 'near',
     weight: (x) => 1.6 + 0.4 * x,
     string(rng, x) {
@@ -67,7 +67,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   },
   feint: {
     kind: 'feint',
-    name: 'Feint',
+    name: 'Two-Faced Fox',
     hint: 'A hollow glint is a lie. Wait for the solid red one.',
     lane: 'near',
     weight: (x) => 0.7 + 2.4 * x,
@@ -85,7 +85,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   },
   sweeper: {
     kind: 'sweeper',
-    name: 'Low Sweeper',
+    name: 'Crocodile',
     hint: 'Crouches and cuts at the feet. Block low.',
     lane: 'near',
     weight: (x) => 1.5 + 1.2 * x,
@@ -102,8 +102,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   },
   archer: {
     kind: 'archer',
-    name: 'Archer',
-    hint: 'The glint is the arrow leaving the bow. Parry it when it arrives.',
+    name: 'Hoopoe',
+    hint: 'Shoots from afar. The glint is the arrow leaving the bow. Parry it when it arrives.',
     lane: 'far',
     weight: (x) => 0.9 + 1.5 * x,
     string(rng, x) {
@@ -119,7 +119,7 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   },
   duelist: {
     kind: 'duelist',
-    name: 'Duelist',
+    name: 'Lion',
     hint: 'A mini-boss. Mixes high, low and false glints in long strings.',
     lane: 'near',
     weight: () => 0,

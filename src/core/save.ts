@@ -6,7 +6,7 @@ import type { Press } from './sim';
 import type { Action, Medal } from './types';
 import type { MedalCounts } from './unlocks';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const SAVE_KEY = 'parry-save';
 export const HISTORY_MAX = 60;
 export const OFFSET_MAX = 200;
@@ -139,8 +139,11 @@ const MIGRATIONS: Record<number, (s: Obj) => Obj> = {
       settings: { ...base.settings, sound: old['sound'] !== false, music: old['music'] === false ? 0 : 0.6 },
       daily,
       totals: { ...base.totals, bestScore: best },
+      version: 3,
     };
   },
+  // v4 retuned every pattern, so a ghost recorded before it would fence with thin air.
+  3: (s) => ({ ...s, version: 4, ghost: null }),
 };
 
 export type LoadResult =

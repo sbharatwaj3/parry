@@ -10,7 +10,7 @@ export function endlessPattern(seed: string): Pattern {
 
 /** The duel behind the title menu. */
 export function demoPattern(seed: string): Pattern {
-  return new Pattern({ seed: `parry-demo-${seed}`, duration: Infinity, from: 0.25, to: 0.6, climb: 60000, only: 'right' });
+  return new Pattern({ seed: `parry-demo-${seed}`, duration: Infinity, from: 0.25, to: 0.6, climb: 60000 });
 }
 
 export function dojoPattern(kind: EnemyKind | 'mixed', seed: string): Pattern {
@@ -50,8 +50,8 @@ export interface Lesson {
 export const LESSONS: readonly Lesson[] = [
   {
     title: 'Parry left and right',
-    text: 'A red glint warns you. Press {left} or {right} toward the attacker when the red ring meets the black one.',
-    touch: 'A red glint warns you. Tap the side the attacker is on when the red ring meets the black one.',
+    text: 'A red star warns you. Press {left} or {right} toward the attacker when the red ring meets the black one.',
+    touch: 'A red star warns you. Tap the side the attacker is on when the red ring meets the black one.',
     kinds: ['slasher'], goal: 4, counts: 'sides', rate: 0.62,
   },
   {

@@ -10,6 +10,12 @@ import type { Action, Attack, Foe, Outcome, Side } from './types';
 export const COUNTER_MS = 650;
 /** Swinging at nothing leaves you open for this long. */
 export const WHIFF_LOCK_MS = 230;
+/** Wrong key on a real attack: a short fumble, so there is time to correct it. */
+export const FUMBLE_MS = 90;
+/** After a hit, nothing else can take a heart for this long. One slip is one heart. */
+export const MERCY_MS = 1000;
+/** This many clean blocks in a row win a lost heart back. */
+export const MEND_BLOCKS = 10;
 export const DODGE_MS = 300;
 export const DODGE_COOLDOWN_MS = 1400;
 /** Extra taps right after a parry are forgiven. */
@@ -43,6 +49,7 @@ export type SimEvent =
   | { type: 'resolve'; t: number; attack: Attack; outcome: Outcome; delta: number; combo: number; points: number }
   | { type: 'counter'; t: number; foe: Foe; side: Side; kill: boolean; combo: number }
   | { type: 'whiff'; t: number; action: Action; early: boolean; baited: boolean; lostCombo: number }
+  | { type: 'mend'; t: number }
   | { type: 'dodge'; t: number }
   | { type: 'broken'; t: number; foe: Foe }
   | { type: 'end'; t: number; survived: boolean };
@@ -82,10 +89,14 @@ export class Sim {
   private readonly offset: number;
   private readonly grace: number;
   private readonly safe: boolean;
+  private readonly startHp: number;
   private tick = 0;
   private queue: Press[] = [];
   private events: SimEvent[] = [];
   private head = 0;
+  /** Clean blocks since the last hit, whiff aside. */
+  steady = 0;
+  private mercyUntil = -1e9;
   private lastSuccess = -1e9;
   private hopefulUntil = -1e9;
   private lastWhiff: { t: number; combo: number } | null = null;
@@ -96,7 +107,8 @@ export class Sim {
     this.grace = Math.max(0, this.offset) + (cfg.graceMs ?? 10);
     this.safe = cfg.safe ?? false;
     this.tally = emptyTally();
-    this.tally.hp = cfg.startHp ?? FULL_HP;
+    this.startHp = cfg.startHp ?? FULL_HP;
+    this.tally.hp = this.startHp;
     this.bossMax = cfg.bossHp ?? 0;
     this.bossHp = this.bossMax;
   }
@@ -221,7 +233,7 @@ export class Sim {
       return;
     }
     this.lastWhiff = { t, combo: this.combo };
-    this.lockedUntil = t + WHIFF_LOCK_MS;
+    this.lockedUntil = t + (wrong ? FUMBLE_MS : WHIFF_LOCK_MS);
     this.tally.whiffs++;
     this.events.push({ type: 'whiff', t, action, early: tooEarly && !wrong, baited, lostCombo: this.combo });
     this.combo = 0;
@@ -255,7 +267,10 @@ export class Sim {
       this.openings[a.side] = { foe: a.foe, attack: a.id, until: t + COUNTER_MS };
     }
     this.events.push({ type: 'resolve', t, attack: a, outcome, delta, combo: this.combo, points });
-    const damage = outcome === 'miss' ? HEART_UNITS : outcome === 'late' ? CHIP_UNITS : 0;
+    if (outcome === 'perfect' || outcome === 'good') this.mend(t);
+    else if (outcome !== 'dodged') this.steady = 0;
+    const damage = a.impact < this.mercyUntil ? 0 : outcome === 'miss' ? HEART_UNITS : outcome === 'late' ? CHIP_UNITS : 0;
+    if (outcome === 'miss' && damage > 0) this.mercyUntil = a.impact + MERCY_MS;
     if (damage > 0) {
       tally.damage += damage;
       if (!this.safe) {
@@ -268,6 +283,14 @@ export class Sim {
     }
     if (outcome === 'perfect') this.hurtBoss(2, a.foe, t);
     else if (outcome === 'good') this.hurtBoss(1, a.foe, t);
+  }
+
+  private mend(t: number): void {
+    if (this.tally.hp >= this.startHp) return;
+    if (++this.steady < MEND_BLOCKS) return;
+    this.steady = 0;
+    this.tally.hp = Math.min(this.startHp, this.tally.hp + HEART_UNITS);
+    this.events.push({ type: 'mend', t });
   }
 
   private counter(side: Side, open: CounterWindow, t: number): void {

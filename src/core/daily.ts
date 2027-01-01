@@ -47,8 +47,8 @@ export function dailyOptions(key: DayKey): PatternOptions {
   return {
     seed: `parry-daily-${key}`,
     duration: ROUND_MS,
-    from: 0.02 + 0.36 * w,
-    to: 0.55 + 0.55 * w,
+    from: 0.3 * w,
+    to: 0.34 + 0.72 * w,
     duelists: w < 0.45 ? [0.6] : [0.42, 0.78],
     finale: true,
   };

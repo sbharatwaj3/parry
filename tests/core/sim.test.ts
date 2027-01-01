@@ -6,7 +6,7 @@ import { judge } from '../../src/core/judge';
 import { dojoPattern, endlessPattern } from '../../src/core/modes';
 import { Pattern } from '../../src/core/pattern';
 import { FULL_HP, HEART_UNITS } from '../../src/core/score';
-import { COUNTER_MS, DODGE_COOLDOWN_MS, Sim, WHIFF_LOCK_MS } from '../../src/core/sim';
+import { COUNTER_MS, DODGE_COOLDOWN_MS, FUMBLE_MS, MEND_BLOCKS, MERCY_MS, Sim, WHIFF_LOCK_MS } from '../../src/core/sim';
 import type { Action, EnemyKind } from '../../src/core/types';
 import { answer, anyDay, anyPresses, perfectRun, playList } from './helpers';
 
@@ -259,5 +259,54 @@ describe('hearts and bosses', () => {
     };
     expect(left(0)).toBe(6);
     expect(left(70)).toBe(3);
+  });
+});
+
+describe('kindness after a slip', () => {
+  /** Answer every attack dead on, except those `skip` says to leave. */
+  const run = (skip: (i: number) => boolean, startHp = FULL_HP): { sim: Sim; mends: number } => {
+    const p = only('slasher', 'mercy');
+    const sim = new Sim({ pattern: p, startHp });
+    let mends = 0;
+    for (const [i, a] of p.attacks.slice(0, 24).entries()) {
+      sim.advance(a.impact);
+      if (!skip(i)) sim.press(a.need, a.impact);
+      sim.step();
+      mends += sim.drain().filter((e) => e.type === 'mend').length;
+    }
+    return { sim, mends };
+  };
+  it('a second hit inside the mercy time costs nothing', () => {
+    const p = only('slasher', 'mercy');
+    const sim = new Sim({ pattern: p });
+    const close = p.attacks.findIndex((a, i) => i > 0 && a.impact - p.attacks[i - 1]!.impact < MERCY_MS);
+    expect(close).toBeGreaterThan(0);
+    for (const [i, a] of p.attacks.slice(0, close + 1).entries()) {
+      sim.advance(a.impact);
+      if (i < close - 1) sim.press(a.need, a.impact);
+      sim.step();
+    }
+    sim.advance(p.attacks[close]!.impact + 400);
+    expect(sim.tally.miss).toBe(2);
+    expect(sim.tally.hp).toBe(FULL_HP - HEART_UNITS);
+  });
+  it(`${MEND_BLOCKS} clean blocks relight one lamp, and never more than you began with`, () => {
+    const { sim, mends } = run((i) => i === 0);
+    expect(mends).toBe(1);
+    expect(sim.tally.hp).toBe(FULL_HP);
+    expect(run(() => false).mends).toBe(0);
+  });
+  it('the wrong key is a shorter stumble than swinging at nothing', () => {
+    const p = only('slasher', 'mercy');
+    const a = p.attacks[0]!;
+    const sim = new Sim({ pattern: p });
+    sim.advance(a.impact - 100);
+    sim.press(a.need === 'left' ? 'right' : 'left', a.impact - 100);
+    sim.step();
+    expect(sim.lockedUntil).toBe(a.impact - 100 + FUMBLE_MS);
+    sim.advance(a.impact);
+    sim.press(a.need, a.impact);
+    sim.step();
+    expect(sim.results.get(a.id)!.outcome).toBe('perfect');
   });
 });

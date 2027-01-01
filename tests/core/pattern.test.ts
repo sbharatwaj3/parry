@@ -115,10 +115,10 @@ describe('building a pattern', () => {
   it('a dojo with one enemy brings only that enemy', () => {
     for (const k of ENEMY_KINDS) expect(new Set(upTo(dojoPattern(k, 'o'), 60000).foes.map((f) => f.kind))).toEqual(new Set([k]));
   });
-  it('the title demo keeps to the right, clear of the menu', () => {
+  it('the title demo shows off both sides of the stage', () => {
     const p = upTo(demoPattern('2026-12-31'), 120000);
     fair(p);
-    expect(new Set(p.attacks.map((a) => a.side))).toEqual(new Set(['right']));
+    expect(new Set(p.attacks.map((a) => a.side))).toEqual(new Set(['left', 'right']));
   });
   it('bosses fight alone', () => {
     const p = stagePattern(STAGES[19]!);

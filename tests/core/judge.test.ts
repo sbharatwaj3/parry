@@ -4,8 +4,8 @@ import { GOOD_EARLY_MS, GOOD_LATE_MS, LATE_MS, PERFECT_MS, correctedTime, judge,
 
 describe('judge', () => {
   it.each([
-    [0, 'perfect'], [-40, 'perfect'], [40, 'perfect'], [-41, 'good'], [41, 'good'], [-120, 'good'], [90, 'good'],
-    [91, 'late'], [140, 'late'], [-121, null], [141, null], [-1000, null], [1000, null],
+    [0, 'perfect'], [-40, 'perfect'], [40, 'perfect'], [-41, 'good'], [41, 'good'], [-140, 'good'], [110, 'good'],
+    [111, 'late'], [165, 'late'], [-141, null], [166, null], [-1000, null], [1000, null],
   ] as const)('a press %i ms from the hit is %s', (d, grade) => expect(judge(d)).toBe(grade));
 
   it('has a perfect window of 80 ms', () => expect(PERFECT_MS * 2).toBe(80));

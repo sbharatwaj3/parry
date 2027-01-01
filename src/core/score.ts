@@ -6,13 +6,16 @@ export const HEARTS = 3;
 export const HEART_UNITS = 4;
 export const FULL_HP = HEARTS * HEART_UNITS;
 export const CHIP_UNITS = 1;
-export const MIRROR_COMBO = 50;
+/** The combo where the multiplier tops out. */
+export const FULL_COMBO = 50;
+/** Mirror forgives this many parries that were good instead of perfect. */
+export const MIRROR_SLIPS = 4;
 
 const BASE: Record<Outcome, number> = { perfect: 100, good: 50, late: 10, miss: 0, dodged: 0 };
 
 /** 1.0 at no combo up to 2.0 at a combo of 50. */
 export function multiplier(combo: number): number {
-  return 1 + Math.min(Math.max(combo, 0), MIRROR_COMBO) / MIRROR_COMBO;
+  return 1 + Math.min(Math.max(combo, 0), FULL_COMBO) / FULL_COMBO;
 }
 
 /** Points for one attack. `combo` is the chain after this attack is counted. */
@@ -85,7 +88,7 @@ export function endlessScore(t: Tally): ScoreParts {
 }
 
 export const MEDAL_ORDER: readonly Medal[] = ['none', 'bronze', 'silver', 'gold', 'mirror'];
-export const MEDAL_SCORE = { bronze: 2500, silver: 5000, gold: 7200 } as const;
+export const MEDAL_SCORE = { bronze: 2000, silver: 5000, gold: 7200 } as const;
 export const MEDAL_NAME: Record<Medal, string> = {
   none: 'No medal', bronze: 'Bronze', silver: 'Silver', gold: 'Gold', mirror: 'Mirror',
 };
@@ -98,9 +101,9 @@ export function medalFor(score: number, t: Tally, mirrorAllowed: boolean): Medal
   return 'none';
 }
 
-/** 90 seconds, not a scratch, and a chain of 50 or more. */
+/** 90 seconds, not a scratch, and nearly every parry perfect. Measured at about one day in ten for a skilled player. */
 export function isMirror(t: Tally): boolean {
-  return t.survived && t.timeMs >= 90000 && t.damage === 0 && t.miss === 0 && t.late === 0 && t.bestCombo >= MIRROR_COMBO;
+  return t.survived && t.timeMs >= 90000 && t.damage === 0 && t.miss === 0 && t.late === 0 && t.perfect >= 40 && t.good + t.dodged <= MIRROR_SLIPS;
 }
 
 export function betterMedal(a: Medal, b: Medal): Medal {

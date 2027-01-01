@@ -5,13 +5,13 @@ export const STEP_MS = 5;
 
 /** A perfect parry is within 40 ms either side of the hit: an 80 ms window. */
 export const PERFECT_MS = 40;
-export const GOOD_EARLY_MS = 120;
-export const GOOD_LATE_MS = 90;
+export const GOOD_EARLY_MS = 140;
+export const GOOD_LATE_MS = 110;
 /** After the good window the blade still gets through a little: chip damage. */
-export const LATE_MS = 140;
+export const LATE_MS = 165;
 
 /** Every glint leads its hit by at least this long. */
-export const MIN_TELEGRAPH_MS = 300;
+export const MIN_TELEGRAPH_MS = 340;
 /** Any two hits are at least this far apart, so two hands can always do it. */
 export const MIN_GAP_MS = 250;
 

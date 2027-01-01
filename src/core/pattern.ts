@@ -36,9 +36,9 @@ export interface PatternOptions {
 export function pace(x: number): { rate: number; gap: number; crowd: number } {
   const k = Math.max(0, Math.min(1.25, x));
   return {
-    rate: 1.15 + 1.75 * k,
-    gap: Math.max(MIN_GAP_MS, Math.round(600 - 340 * k)),
-    crowd: k < 0.2 ? 1 : k < 0.5 ? 2 : k < 0.85 ? 3 : 4,
+    rate: 0.82 + 1.72 * k,
+    gap: Math.max(MIN_GAP_MS, Math.round(700 - 400 * k)),
+    crowd: k < 0.3 ? 1 : k < 0.65 ? 2 : k < 1 ? 3 : 4,
   };
 }
 
