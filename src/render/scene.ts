@@ -4,7 +4,7 @@ import type { Versus, VsEvent } from '../core/versus';
 import type { Attack, EnemyKind, Foe, Side } from '../core/types';
 import { paintBackdrop, type Theme } from './backdrop';
 import {
-  INK, PAPER, RED, WHITE, brush, clamp01, crescent, easeIn, easeOut, lerp, makeSplat, noise,
+  BRASS, INK, PAPER, RED, WHITE, brush, clamp01, crescent, easeIn, easeOut, lerp, makeSplat, noise,
   starPath, type Pt, type Splat,
 } from './brush';
 import { POSES, Ribbon, blend, boilFrame, drawFigure, tremble, type Look, type Pose, type PoseName } from './figure';
@@ -23,14 +23,22 @@ export const DEFAULT_SCENE_OPTIONS: SceneOptions = {
 };
 
 const LOOKS: Record<EnemyKind, Look> = {
-  slasher: { body: INK, edge: PAPER, hat: 'cone', weapon: 'katana', size: 0.94, bulk: 0.95 },
-  heavy: { body: INK, edge: PAPER, hat: 'horned', weapon: 'great', size: 1.2, bulk: 1.34, marks: 2 },
-  feint: { body: INK, edge: PAPER, hat: 'wrap', weapon: 'short', size: 0.94, bulk: 0.8 },
-  sweeper: { body: INK, edge: PAPER, hat: 'hood', weapon: 'glaive', size: 0.96, bulk: 1 },
-  archer: { body: INK, edge: PAPER, hat: 'cone', weapon: 'bow', size: 0.9, bulk: 0.85 },
-  duelist: { body: INK, edge: PAPER, hat: 'mask', weapon: 'long', size: 1.06, bulk: 1.02, marks: 1 },
+  slasher: { head: 'jackal', dye: '#2f55b5', trim: '#e0902a', weapon: 'katana', size: 0.96, bulk: 0.9 },
+  heavy: { head: 'ox', dye: '#8a2f6f', trim: '#e6b04a', weapon: 'great', size: 1.2, bulk: 1.34 },
+  feint: { head: 'fox', dye: '#e2691c', trim: '#ffe9c0', weapon: 'short', size: 0.94, bulk: 0.8 },
+  sweeper: { head: 'croc', dye: '#3f8f35', trim: '#d8c53a', weapon: 'glaive', size: 0.98, bulk: 1 },
+  archer: { head: 'hoopoe', dye: '#0f8d90', trim: '#e8742c', weapon: 'bow', size: 0.92, bulk: 0.82 },
+  duelist: { head: 'lion', dye: '#b5641a', trim: '#8e1f2c', weapon: 'long', size: 1.08, bulk: 1.06 },
 };
-const BOSS_LOOK: Look = { body: INK, edge: PAPER, hat: 'crest', weapon: 'long', size: 1.14, bulk: 1.12, marks: 3 };
+/** Every boss is its own puppet, not a bigger copy of someone else. */
+const BOSS_LOOKS: Record<string, Look> = {
+  'Pale Heron': { head: 'heron', dye: '#f3ecd6', trim: '#4f93a8', weapon: 'long', size: 1.16, bulk: 0.86 },
+  'Ashen Bell': { head: 'bell', dye: '#8d7a68', trim: '#e6a53a', weapon: 'great', size: 1.18, bulk: 1.3 },
+  'Hollow Reed': { head: 'reed', dye: '#efe2b4', trim: '#7f9330', weapon: 'glaive', size: 1.1, bulk: 0.82 },
+  Stillwater: { head: 'moon', dye: '#8fb6e0', trim: '#2c3f9c', weapon: 'long', size: 1.2, bulk: 1.06 },
+};
+const bossLook = (name: string): Look => BOSS_LOOKS[name] ?? LOOKS.duelist;
+const heroLook = (o: Pick<SceneOptions, 'sash' | 'steel'>): Look => ({ head: 'hero', dye: o.sash, trim: '#f3b73a', weapon: 'katana', size: 1, bulk: 1, steel: o.steel });
 
 const POSE_FOR: Record<Attack['move'], { wind: PoseName; hit: PoseName }> = {
   slash: { wind: 'slashWind', hit: 'slashHit' },
@@ -104,10 +112,10 @@ export class Scene {
     this.h = h;
     this.dpr = dpr;
     const tall = h > w * 1.15;
-    this.s = Math.min(h / 490, w / 610) * (this.aside && !tall ? 0.84 : 1);
-    // On the title page the duel moves aside to leave room for the menu.
-    this.gy = this.aside ? (tall ? h * 0.44 : h * 0.86) : tall ? h * 0.66 : h * 0.8;
-    this.cx = this.aside && !tall ? w * 0.68 : w / 2;
+    this.s = Math.min(h / 490, w / 610) * (this.aside ? (tall ? 0.8 : 0.72) : 1);
+    // On the title page the stage is smaller, with the wordmark above and the menu hung on the drapes.
+    this.gy = this.aside ? (tall ? h * 0.43 : h * 0.655) : tall ? h * 0.66 : h * 0.8;
+    this.cx = w / 2;
     this.back = null;
   }
 
@@ -176,9 +184,13 @@ export class Scene {
         const x = e.action === 'low' ? this.face * 40 : sign(e.action as Side) * 60;
         if (e.action !== 'low') this.face = sign(e.action as Side);
         this.setAct(e.action === 'low' ? 'whifflow' : 'whiff', e.t);
-        this.pop(e.baited ? 'fooled' : e.early ? 'too soon' : 'empty', x, -236, 25, '#6b6255', 0.6);
+        this.pop(e.baited ? 'fooled' : e.early ? 'too soon' : 'empty', x, -236, 25, '#6a2a1c', 0.6);
         break;
       }
+      case 'mend':
+        this.bursts.push({ x: 0, y: -120, age: 0, life: 0.6, size: 210, seed: this.seed++, kind: 'ring' });
+        this.pop('lamp relit', 0, -262, 32, INK, 0.9);
+        break;
       case 'dodge':
         this.setAct('dodge', e.t);
         for (let i = 0; i < 7; i++) this.streaks.push({ x: this.face * -20, y: -20 - i * 24, len: 110 + 40 * noise(i), w: 5, age: 0, life: 0.26, vx: -this.face * 380 });
@@ -216,7 +228,7 @@ export class Scene {
       case 'good':
         this.bursts.push({ x, y, age: 0, life: 0.2, size: 62, seed: this.seed++, kind: 'ring' });
         this.spray(x, y, dir, 8, 0.6);
-        this.pop('good', x + dir * 26, y - 78, 27, '#4b443a', 0.5);
+        this.pop('good', x + dir * 26, y - 78, 27, '#5a1d1a', 0.5);
         if (!calm) this.shakeAmt = Math.max(this.shakeAmt, 3);
         break;
       case 'late':
@@ -233,7 +245,7 @@ export class Scene {
         if (!calm) this.shakeAmt = 16;
         break;
       case 'dodged':
-        this.pop('dodged', 0, -236, 25, '#4b443a', 0.55);
+        this.pop('dodged', 0, -236, 25, '#5a1d1a', 0.55);
         break;
     }
   }
@@ -247,8 +259,8 @@ export class Scene {
     const d = sign(side);
     const a0 = d > 0 ? -2.5 : -0.64;
     const a1 = d > 0 ? 0.75 : -3.9;
-    this.slashes.push({ x: d * 58, y: -112, r: 168, a0, a1, w: 58, age: 0, life: 0.24, color: INK, squash: 0.82 });
-    this.slashes.push({ x: d * 60, y: -112, r: 156, a0, a1, w: 22, age: 0, life: 0.2, color: RED, squash: 0.82 });
+    this.slashes.push({ x: d * 58, y: -112, r: 168, a0, a1, w: 58, age: 0, life: 0.24, color: WHITE, squash: 0.82 });
+    this.slashes.push({ x: d * 60, y: -112, r: 156, a0, a1, w: 26, age: 0, life: 0.2, color: this.options.sash, squash: 0.82 });
     if (far) this.streaks.push({ x: d * 130, y: -130, len: 190, w: 15, age: 0, life: 0.3, vx: d * 1500 });
     const tx = far ? d * this.archerX() : d * 176;
     if (kill) {
@@ -346,7 +358,7 @@ export class Scene {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
-  /** Two-player duel. Seat 0 stands on the left in white, seat 1 on the right in black. */
+  /** Two-player duel. Seat 0 stands on the left in dyed hide, seat 1 on the right in grey. */
   renderVersus(v: Versus, t: number, dt: number, frozen: boolean, sashes: readonly [string, string]): void {
     const { ctx } = this;
     const step = frozen ? dt * 0.22 : dt;
@@ -382,7 +394,7 @@ export class Scene {
       }
       if (v.over && f.lives <= 0) p = blend(POSES.hurt, POSES.kneel, easeOut((el - 200) / 300));
       const white = seat === 0;
-      const look: Look = { body: white ? WHITE : INK, edge: white ? INK : PAPER, hat: white ? 'topknot' : 'crest', weapon: 'katana', size: 1, bulk: 1, sash: sashes[seat] };
+      const look: Look = { head: white ? 'hero' : 'rival', dye: sashes[seat], trim: white ? '#f3b73a' : '#e9dcc0', weapon: 'katana', size: 1, bulk: 1 };
       const rib = this.duelRibbons[seat];
       rib.update(x - d * 15, -p.hip[1] - 5, step, -d, this.clock / 1000);
       rib.draw(ctx, sashes[seat], 12);
@@ -440,9 +452,9 @@ export class Scene {
       this.pop('hit', -d * 100, -246, 38, RED, 0.7);
     } else if (e.type === 'whiff') {
       this.duelActs[e.seat] = { pose: 'parryHigh', at: t - 120 };
-      this.pop('empty', -seatDir(e.seat) * 110, -240, 25, '#6b6255', 0.5);
+      this.pop('empty', -seatDir(e.seat) * 110, -240, 25, '#6a2a1c', 0.5);
     } else if (e.type === 'feint') {
-      this.pop('feint', -seatDir(e.seat) * 110, -240, 25, '#6b6255', 0.5);
+      this.pop('feint', -seatDir(e.seat) * 110, -240, 25, '#6a2a1c', 0.5);
     }
   }
 
@@ -453,7 +465,7 @@ export class Scene {
     const b = c.getContext('2d');
     if (!b) return;
     b.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    paintBackdrop(b, this.w, this.h, this.gy, this.s, this.theme);
+    paintBackdrop(b, this.w, this.h, this.gy, this.s, this.theme, this.aside && this.h <= this.w * 1.15 ? 0.235 : 0.04);
     this.back = c;
     if (this.splats.length === 0) for (let i = 0; i < 8; i++) this.splats.push(makeSplat(i * 17 + 3, i < 4 ? -1 : 1));
   }
@@ -470,7 +482,7 @@ export class Scene {
 
   private drawFoe(sim: Sim, f: Foe, t: number, boil: number): void {
     const { ctx } = this;
-    const look = f.boss ? BOSS_LOOK : LOOKS[f.kind];
+    const look = f.boss ? bossLook(f.boss) : LOOKS[f.kind];
     const far = ENEMIES[f.kind].lane === 'far';
     const edge = Math.max(this.cx, this.w - this.cx) / this.s + 150;
     const post = far ? this.archerX() : f.kind === 'heavy' ? 222 : 206;
@@ -603,7 +615,7 @@ export class Scene {
     for (let i = 0; i < 6; i++) {
       const y = -28 - i * 27;
       const len = (70 + 80 * Math.abs(noise(i * 3.3 + Math.floor(this.clock / 50)))) * power;
-      brush(ctx, [[x + side * (34), y], [x + side * (34 + len), y + 2]], [6, 4, 0.4], 'rgba(22,19,15,0.55)', 0.6, i);
+      brush(ctx, [[x + side * (34), y], [x + side * (34 + len), y + 2]], [6, 4, 0.4], 'rgba(40,10,18,0.55)', 0.6, i);
     }
   }
 
@@ -671,7 +683,7 @@ export class Scene {
         break;
     }
     if (this.act === 'ready' || el > 500) p = shiftPose(p, breathe);
-    const look: Look = { body: WHITE, edge: INK, hat: 'topknot', weapon: 'katana', size: 1, bulk: 1, sash: this.options.sash, steel: this.options.steel };
+    const look = heroLook(this.options);
     const waist: Pt = [x - this.face * 15, y - p.hip[1] - 5];
     this.ribbon.update(waist[0], waist[1], this.options.reducedMotion ? dt * 0.4 : dt, -this.face, this.clock / 1000);
     this.ribbon.draw(ctx, this.options.sash, 12);
@@ -688,7 +700,7 @@ export class Scene {
       const from = d * (this.archerX() - 50);
       const x = lerp(from, cx, u);
       const y = lerp(-138, cy, clamp01(u)) - 10 * Math.sin(clamp01(u) * Math.PI);
-      brush(ctx, [[x + d * 24, y], [x + d * 130 * clamp01(u * 3), y]], [6, 3, 0.4], 'rgba(22,19,15,0.35)', 0.5, 2);
+      brush(ctx, [[x + d * 24, y], [x + d * 130 * clamp01(u * 3), y]], [6, 3, 0.4], 'rgba(40,10,18,0.35)', 0.5, 2);
       this.arrow(x, y, d > 0 ? Math.PI : 0);
     }
     for (const l of this.loose) this.arrow(l.x, l.y, l.rot);
@@ -867,21 +879,26 @@ export class Scene {
       if (b.kind === 'impact') {
         const r = b.size * (0.72 + 0.45 * easeOut(u * 2.2));
         ctx.globalAlpha = 1 - easeIn(u);
-        ctx.beginPath();
-        starPath(ctx, b.x, b.y, r * 1.45, r * 0.52, 13, b.seed, 0.34, b.seed);
-        ctx.fillStyle = INK;
-        ctx.fill();
-        ctx.beginPath();
-        starPath(ctx, b.x, b.y, r * 0.98, r * 0.33, 11, b.seed + 1, 0.3, b.seed + 5);
-        ctx.fillStyle = WHITE;
-        ctx.fill();
+        // The lamp flares through the cloth, then a sun of cut rays.
+        const flare = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, r * 2.1);
+        flare.addColorStop(0, 'rgba(255,252,232,.95)');
+        flare.addColorStop(0.4, 'rgba(255,236,170,.6)');
+        flare.addColorStop(1, 'rgba(255,220,130,0)');
+        ctx.fillStyle = flare;
+        ctx.fillRect(b.x - r * 2.1, b.y - r * 2.1, r * 4.2, r * 4.2);
+        for (const [len, wide, color] of [[1.25, 0.5, INK], [1.12, 0.44, BRASS], [0.7, 0.36, WHITE]] as const) {
+          ctx.beginPath();
+          starPath(ctx, b.x, b.y, r * len, r * wide, 16, b.seed * 0.1);
+          ctx.fillStyle = color;
+          ctx.fill();
+        }
         ctx.globalAlpha = 1;
       } else {
         const r = b.size * easeOut(u);
         ctx.beginPath();
         ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
         ctx.lineWidth = 13 * (1 - u);
-        ctx.strokeStyle = INK;
+        ctx.strokeStyle = WHITE;
         ctx.stroke();
       }
     }
@@ -963,7 +980,7 @@ export class Scene {
       ctx.rotate(-0.06);
       ctx.scale(pop, pop);
       ctx.globalAlpha = 1 - easeIn(u);
-      ctx.font = `${p.size}px "Reggae One", serif`;
+      ctx.font = `${p.size}px Rakkas, serif`;
       ctx.lineJoin = 'round';
       ctx.lineWidth = 7;
       ctx.strokeStyle = PAPER;
@@ -983,13 +1000,21 @@ function shiftPose(p: Pose, dy: number): Pose {
 
 /** Draw one enemy standing still, for the dojo, help and campaign pages. */
 export function drawPortrait(ctx: CanvasRenderingContext2D, w: number, h: number, who: EnemyKind | 'hero' | 'boss', opts: SceneOptions, dir: 1 | -1 = -1): void {
-  const look: Look = who === 'hero'
-    ? { body: WHITE, edge: INK, hat: 'topknot', weapon: 'katana', size: 1, bulk: 1, sash: opts.sash, steel: opts.steel }
-    : who === 'boss' ? BOSS_LOOK : LOOKS[who];
+  const look = who === 'hero' ? heroLook(opts) : who === 'boss' ? bossLook('Stillwater') : LOOKS[who];
   const p: PoseName = who === 'hero' ? 'parryHigh' : who === 'archer' ? 'bowDraw' : who === 'sweeper' ? 'sweepWind' : who === 'heavy' ? 'overWind' : who === 'feint' ? 'thrustWind' : 'guard';
-  const tall = who === 'heavy' ? 375 : who === 'sweeper' ? 190 : 262;
+  const tall = who === 'heavy' ? 375 : who === 'sweeper' ? 200 : 276;
   const s = Math.min(h / tall, w / 235);
+  // A scrap of lit cloth, so the puppet reads as a shadow here too.
+  const lit = ctx.createRadialGradient(w / 2, h * 0.5, 0, w / 2, h * 0.5, Math.max(w, h) * 0.62);
+  lit.addColorStop(0, '#ffe9a6');
+  lit.addColorStop(0.55, '#f3b147');
+  lit.addColorStop(1, '#a8431c');
+  ctx.fillStyle = lit;
+  ctx.fillRect(0, 0, w, h);
   ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, w, h);
+  ctx.clip();
   ctx.translate(w / 2, h - 8 * s);
   ctx.scale(s, s);
   drawFigure(ctx, 0, 0, dir, POSES[p], look, 1);

@@ -1,1 +1,1 @@
-{ "name": "Parry", "short_name": "Parry", "start_url": "./", "display": "fullscreen", "background_color": "#e8e2d3", "theme_color": "#e8e2d3", "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
+{ "name": "Parry", "short_name": "Parry", "start_url": "./", "display": "fullscreen", "background_color": "#2b0a14", "theme_color": "#2b0a14", "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

@@ -1,4 +1,4 @@
-import { INK, PAPER, WHITE, brush, curve, lerp, noise, strokePath, type Pt } from './brush';
+import { BRASS, INK, PAPER, WHITE, brush, curve, lerp, noise, strokePath, type Pt } from './brush';
 
 /** A pose in local units: x forward, y up from the ground, about 200 tall. */
 export interface Pose {
@@ -60,21 +60,21 @@ export function blend(a: Pose, b: Pose, t: number): Pose {
   };
 }
 
-export type Hat = 'cone' | 'topknot' | 'hood' | 'horned' | 'wrap' | 'mask' | 'crest';
+/** Who a puppet is. Each head is a different animal, so a silhouette alone tells you what is coming. */
+export type Head = 'hero' | 'rival' | 'jackal' | 'ox' | 'fox' | 'croc' | 'hoopoe' | 'lion' | 'heron' | 'bell' | 'reed' | 'moon';
 export type Weapon = 'katana' | 'short' | 'great' | 'glaive' | 'bow' | 'long';
 
 export interface Look {
-  body: string;
-  edge: string;
-  hat: Hat;
+  head: Head;
+  /** See-through dye of the coat. */
+  dye: string;
+  /** Second dye, for trim. */
+  trim: string;
   weapon: Weapon;
   size: number;
   bulk: number;
-  sash?: string;
   /** Unlockable blade colour for the player. */
   steel?: string;
-  /** White marks painted on black robes. */
-  marks?: number;
 }
 
 export const WEAPON_LENGTH: Record<Weapon, number> = { katana: 104, short: 78, great: 128, glaive: 138, bow: 0, long: 122 };
@@ -97,31 +97,98 @@ function joint(a: Pt, b: Pt, upper: number, lower: number, bend: number): Pt {
   return [a[0] + Math.cos(base + bend * ang) * upper, a[1] + Math.sin(base + bend * ang) * upper];
 }
 
-/**
- * Draw an ink figure. Each layer gets an outline in the contrast colour first,
- * so white-on-black and black-on-white both read against the paper.
- */
+/** Draws one puppet's worth of cut leather: dark hide, dyed windows, punched holes that let the lamp through. */
+class Cutter {
+  constructor(private readonly ctx: CanvasRenderingContext2D, private readonly at: (q: Pt) => Pt, private readonly s: number) {}
+
+  /** A closed piece of hide with a thin rim of lamp light round it. */
+  hide(build: () => void, fill = INK): void {
+    const { ctx } = this;
+    ctx.beginPath();
+    build();
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3.4 * this.s;
+    ctx.strokeStyle = PAPER;
+    ctx.stroke();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+
+  poly(pts: readonly Pt[], map: (q: Pt) => Pt = this.at): void {
+    pts.forEach((q, i) => {
+      const r = map(q);
+      if (i === 0) this.ctx.moveTo(r[0], r[1]);
+      else this.ctx.lineTo(r[0], r[1]);
+    });
+    this.ctx.closePath();
+  }
+
+  limb(pts: readonly Pt[], stops: readonly number[], k = 1): void {
+    strokePath(this.ctx, curve(pts.map(this.at), 5), stops.map((w) => w * this.s * k));
+  }
+
+  /** A dyed window set into the hide. */
+  dye(color: string, build: () => void): void {
+    this.ctx.beginPath();
+    build();
+    this.ctx.fillStyle = color;
+    this.ctx.fill();
+  }
+
+  /** Round holes along a line. */
+  holes(a: Pt, b: Pt, n: number, r: number, map: (q: Pt) => Pt = this.at): void {
+    const { ctx } = this;
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const t = n === 1 ? 0.5 : i / (n - 1);
+      const p = map(mix(a, b, t));
+      ctx.moveTo(p[0] + r * this.s, p[1]);
+      ctx.arc(p[0], p[1], r * this.s, 0, Math.PI * 2);
+    }
+    ctx.fillStyle = WHITE;
+    ctx.fill();
+  }
+
+  dot(p: Pt, r: number): void {
+    this.ctx.moveTo(p[0] + r, p[1]);
+    this.ctx.arc(p[0], p[1], r, 0, Math.PI * 2);
+  }
+
+  ring(p: Pt, r: number): void {
+    this.ctx.beginPath();
+    this.dot(p, r);
+    this.ctx.lineWidth = r * 0.5;
+    this.ctx.strokeStyle = BRASS;
+    this.ctx.stroke();
+  }
+
+  raw(draw: (ctx: CanvasRenderingContext2D) => void): void {
+    draw(this.ctx);
+  }
+
+  /** The brass pin that joins two pieces. */
+  pin(q: Pt): void {
+    const { ctx } = this;
+    const p = this.at(q);
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], 3.5 * this.s, 0, Math.PI * 2);
+    ctx.fillStyle = BRASS;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(p[0], p[1], 1.3 * this.s, 0, Math.PI * 2);
+    ctx.fillStyle = INK;
+    ctx.fill();
+  }
+}
+
+/** Draw a jointed leather shadow puppet. `boil` only stirs the rods, so a still puppet still feels held. */
 export function drawFigure(
   ctx: CanvasRenderingContext2D, x: number, y: number, dir: 1 | -1, p: Pose, look: Look, boil: number,
 ): Anchors {
   const s = look.size;
   const k = look.bulk;
   const at = (q: Pt): Pt => [x + dir * q[0] * s, y - q[1] * s];
-  const line = Math.max(2.2, 3.4 * s);
-  const seed = boil * 13;
-
-  const layer = (build: () => void): void => {
-    ctx.beginPath();
-    build();
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = line * 2;
-    ctx.strokeStyle = look.edge;
-    ctx.stroke();
-    ctx.fillStyle = look.body;
-    ctx.fill();
-  };
-  const limb = (pts: Pt[], stops: number[], rough: number, sd: number): void =>
-    strokePath(ctx, curve(pts.map(at), 4), stops.map((w) => w * s * k), rough * s, seed + sd);
+  const cut = new Cutter(ctx, at, s);
 
   const hipB: Pt = [p.hip[0] - 7, p.hip[1]];
   const hipF: Pt = [p.hip[0] + 7, p.hip[1]];
@@ -132,110 +199,224 @@ export function drawFigure(
   const elB = joint(shB, p.handB, 34, 36, -1);
   const elF = joint(shF, p.handF, 34, 36, -1);
 
-  // Back arm and leg.
-  layer(() => {
-    limb([hipB, kneeB, p.footB], [34, 38, 28, 13], 0.9, 1);
-    limb([p.footB, [p.footB[0] + 17, p.footB[1] + 1]], [11, 6], 0, 2);
-    limb([shB, elB, p.handB], [22, 24, 20, 11], 0.8, 3);
-  });
-  if (look.weapon === 'bow') drawBow(ctx, at, p, look, s);
-  // Torso, front leg and skirt.
-  layer(() => {
-    limb([hipF, kneeF, p.footF], [38, 44, 34, 14], 0.9, 4);
-    limb([p.footF, [p.footF[0] + 19, p.footF[1] + 1]], [12, 6], 0, 5);
-    limb([[p.hip[0] - 2, p.hip[1] - 12], p.hip, p.chest, [p.chest[0] + 3, p.chest[1] + 16]], [46, 38, 46, 44, 20], 0.8, 6);
-  });
-  // Folds and marks in the contrast colour.
-  const fold = (a: Pt, b: Pt, w: number): void => brush(ctx, [at(a), at([(a[0] + b[0]) / 2 + 2, (a[1] + b[1]) / 2]), at(b)], [w * s, w * s * 0.8, 0.4], look.edge, 0.3, seed);
-  fold([p.chest[0] + 11, p.chest[1] + 14], [p.hip[0] - 6, p.hip[1] + 16], 3.2);
-  fold([hipF[0] + 2, hipF[1] - 10], [lerp(kneeF[0], p.footF[0], 0.55) + 2, lerp(kneeF[1], p.footF[1], 0.55)], 2.6);
-  fold([hipB[0], hipB[1] - 14], [lerp(kneeB[0], p.footB[0], 0.5) - 3, lerp(kneeB[1], p.footB[1], 0.5)], 2.4);
-  for (let i = 0; i < (look.marks ?? 0); i++) {
-    const u = 0.25 + i * 0.28;
-    fold([lerp(p.hip[0], p.chest[0], u) - 17, lerp(p.hip[1], p.chest[1], u) + 4], [lerp(p.hip[0], p.chest[0], u) + 4, lerp(p.hip[1], p.chest[1], u) - 3], 4);
+  // The puppeteer's rods.
+  ctx.lineCap = 'round';
+  for (const [q, lean] of [[p.chest, -16], [p.handF, 26]] as const) {
+    const a = at(q);
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(a[0] + dir * (lean + noise(boil + lean) * 3) * s, 150);
+    ctx.lineWidth = 2.6 * s;
+    ctx.strokeStyle = 'rgba(60,20,18,.38)';
+    ctx.stroke();
   }
-  if (look.sash) {
-    brush(ctx, [at([p.hip[0] - 21 * k, p.hip[1] + 9]), at([p.hip[0], p.hip[1] + 4]), at([p.hip[0] + 21 * k, p.hip[1] + 10])], [13 * s, 14 * s, 11 * s], look.sash, 0.5, seed + 3);
-  }
-  drawHead(ctx, at, p, look, layer, s, seed);
+  ctx.lineCap = 'butt';
+
+  if (look.head === 'croc' || look.head === 'jackal' || look.head === 'fox' || look.head === 'lion') drawTail(cut, p, look);
+
+  const shin = (hip: Pt, knee: Pt, foot: Pt, front: boolean): void => {
+    cut.hide(() => cut.limb([knee, foot], [17, 9], k));
+    cut.hide(() => {
+      // Curled slipper toe.
+      cut.limb([[foot[0] - 7, foot[1] + 4], [foot[0] + 10, foot[1] + 3], [foot[0] + 23, foot[1] + 12]], [11, 10, 2]);
+    });
+    cut.hide(() => cut.limb([hip, knee], [30, 20], k));
+    cut.holes(mix(knee, foot, 0.3), mix(knee, foot, 0.78), 3, 1.5);
+    if (front) cut.dye(look.trim, () => cut.limb([mix(hip, knee, 0.3), mix(hip, knee, 0.86)], [10, 5], k));
+    cut.pin(knee);
+  };
+  const arm = (sh: Pt, el: Pt, hand: Pt): void => {
+    cut.hide(() => cut.limb([el, hand], [13, 8], k));
+    cut.hide(() => cut.limb([sh, el], [22, 15], k));
+    cut.dye(look.dye, () => cut.limb([mix(sh, el, 0.12), mix(sh, el, 0.85)], [11, 6], k));
+    cut.holes(mix(el, hand, 0.25), mix(el, hand, 0.7), 2, 1.5);
+    cut.pin(el);
+    cut.hide(() => {
+      const h = at(hand);
+      ctx.moveTo(h[0] + 6.5 * s, h[1]);
+      ctx.arc(h[0], h[1], 6.5 * s, 0, Math.PI * 2);
+    });
+  };
+
+  shin(hipB, kneeB, p.footB, false);
+  arm(shB, elB, p.handB);
+  if (look.weapon === 'bow') drawBow(ctx, at, p, s);
+
+  // Coat: shoulders to a scalloped hem, in a frame that leans with the spine.
+  const ux = p.chest[0] - p.hip[0];
+  const uy = p.chest[1] - p.hip[1];
+  const n = Math.hypot(ux, uy) || 1;
+  const spine = (u: number, v: number): Pt => at([p.hip[0] + ux * u + (uy / n) * v * k, p.hip[1] + uy * u - (ux / n) * v * k]);
+  const coat = (g: number): Pt[] => {
+    const hem: Pt[] = [];
+    for (let i = 0; i <= 8; i++) hem.push(spine(-0.66 * g - (i % 2 ? 0.1 : 0), (-29 + (58 * i) / 8) * g));
+    return [spine(1.2, -9 * g), ...[spine(1.06, -22 * g), spine(0.3, -14 * g)], ...hem, spine(0.3, 15 * g), spine(1.06, 22 * g), spine(1.2, 10 * g)];
+  };
+  const same = (q: Pt): Pt => q;
+  shin(hipF, kneeF, p.footF, true);
+  cut.hide(() => cut.poly(coat(1), same));
+  cut.dye(look.dye, () => cut.poly(coat(0.74), same));
+  // Belt, buttons and hem holes.
+  cut.dye(INK, () => cut.poly([spine(0.34, -16), spine(0.34, 16), spine(0.14, 17), spine(0.14, -17)], same));
+  cut.dye(look.trim, () => cut.poly([spine(0.29, -13), spine(0.29, 13), spine(0.19, 14), spine(0.19, -14)], same));
+  cut.holes([0.5, 0], [1, 0], 4, 1.9, (q) => spine(q[0], q[1]));
+  cut.holes([-0.5, -18], [-0.5, 18], 5, 1.8, (q) => spine(q[0], q[1]));
+
+  drawHead(cut, at, p, look, s);
   if (look.weapon !== 'bow') drawBlade(ctx, at, p, look, s);
-  // Front arm over the grip.
-  layer(() => {
-    limb([shF, elF, p.handF], [24, 26, 22, 12], 0.8, 7);
-  });
-  ctx.beginPath();
-  const h = at(p.handF);
-  ctx.arc(h[0], h[1], 6 * s, 0, Math.PI * 2);
-  ctx.fillStyle = look.body;
-  ctx.fill();
-  ctx.lineWidth = line * 0.8;
-  ctx.strokeStyle = look.edge;
-  ctx.stroke();
+  arm(shF, elF, p.handF);
+  cut.pin(shF);
 
   const len = WEAPON_LENGTH[look.weapon];
   const tip: Pt = look.weapon === 'bow'
     ? [p.handF[0] + 14, p.handF[1]]
     : [p.handF[0] + Math.cos(p.blade) * len, p.handF[1] + Math.sin(p.blade) * len];
-  return { hand: h, tip: at(tip), hip: at([p.hip[0] - 16, p.hip[1] + 6]), head: at(p.head), chest: at(p.chest) };
+  return { hand: at(p.handF), tip: at(tip), hip: at([p.hip[0] - 16, p.hip[1] + 6]), head: at(p.head), chest: at(p.chest) };
 }
 
-function drawHead(ctx: CanvasRenderingContext2D, at: (q: Pt) => Pt, p: Pose, look: Look, layer: (b: () => void) => void, s: number, seed: number): void {
-  const [hx, hy] = p.head;
-  const lean = Math.atan2(p.head[0] - p.chest[0], p.head[1] - p.chest[1]) * 0.6;
-  const rot = (px: number, py: number): Pt => at([hx + px * Math.cos(lean) + py * Math.sin(lean), hy - px * Math.sin(lean) + py * Math.cos(lean)]);
-  const poly = (pts: Pt[]): void => {
-    pts.forEach((q, i) => {
-      const r = rot(q[0], q[1]);
-      if (i === 0) ctx.moveTo(r[0], r[1]);
-      else ctx.lineTo(r[0], r[1]);
-    });
-    ctx.closePath();
-  };
-  layer(() => {
-    const c = rot(0, 0);
-    ctx.moveTo(c[0] + 14 * s, c[1]);
-    ctx.ellipse(c[0], c[1], 14 * s, 16.5 * s, 0, 0, Math.PI * 2);
-    if (look.hat === 'hood') poly([[-22, -18], [-20, 10], [-6, 24], [10, 19], [16, 6], [10, -18]]);
-  });
-  switch (look.hat) {
-    case 'topknot': {
-      // Hair, then the knot.
-      ctx.beginPath();
-      poly([[-15, -4], [-15, 9], [-7, 17], [6, 17], [14, 8], [6, 8], [-2, 5], [-6, -6]]);
-      poly([[-9, 15], [-19, 25], [-15, 31], [-5, 27], [-2, 18]]);
-      ctx.fillStyle = INK;
-      ctx.fill();
-      break;
-    }
-    case 'cone':
-      layer(() => poly([[-35, 0], [-2, 28], [3, 28], [35, 0], [16, 5], [-16, 5]]));
-      break;
-    case 'horned':
-      layer(() => poly([[-18, 2], [-24, 30], [-10, 17], [8, 17], [20, 31], [18, 2], [0, 8]]));
-      break;
-    case 'wrap':
-      brush(ctx, [rot(-15, 5), rot(0, 8), rot(15, 5)], [6 * s, 7 * s, 6 * s], look.edge, 0.3, seed);
-      brush(ctx, [rot(-14, 5), rot(-30, 4), rot(-46, -4)], [6 * s, 7 * s, 2 * s], look.body, 0.6, seed + 4);
-      break;
-    case 'crest':
-      layer(() => poly([[-16, 4], [-30, 26], [-14, 22], [-8, 40], [2, 22], [12, 26], [15, 6]]));
-      break;
-    default:
-      break;
-  }
-  if (look.hat === 'mask' || look.hat === 'crest') {
-    ctx.beginPath();
-    poly([[2, 12], [15, 9], [16, -4], [9, -15], [2, -12]]);
-    ctx.fillStyle = WHITE;
-    ctx.fill();
-    brush(ctx, [rot(6, 3), rot(14, 1)], [3 * s, 2 * s], INK, 0, 0);
-  } else if (look.body === INK) {
-    // One pale eye slit keeps black heads readable.
-    brush(ctx, [rot(4, 1), rot(13, look.hat === 'hood' ? -1 : 0)], [2.6 * s, 1.4 * s], WHITE, 0, 0);
+function drawTail(cut: Cutter, p: Pose, look: Look): void {
+  const [x, y] = p.hip;
+  if (look.head === 'croc') {
+    const spine: Pt[] = [[x - 8, y], [x - 46, y - 22], [x - 92, y - 40], [x - 136, y - 30]];
+    cut.hide(() => cut.limb(spine, [30, 25, 15, 1]));
+    cut.dye(look.dye, () => cut.limb(spine.map(([a, b]): Pt => [a, b + 1]), [13, 11, 6, 0.5]));
+    cut.holes([x - 24, y - 9], [x - 104, y - 38], 7, 1.9);
+  } else if (look.head === 'fox') {
+    const brush: Pt[] = [[x - 8, y], [x - 46, y + 4], [x - 72, y + 44], [x - 52, y + 84]];
+    cut.hide(() => cut.limb(brush, [12, 32, 38, 1]));
+    cut.dye(look.trim, () => cut.limb(brush.slice(1), [6, 22, 1]));
   } else {
-    brush(ctx, [rot(6, 1), rot(12, 0)], [2.6 * s, 1.6 * s], INK, 0, 0);
+    const end: Pt = [x - 62, y + 26];
+    cut.hide(() => cut.limb([[x - 8, y], [x - 38, y - 16], end], [10, 8, 6]));
+    cut.hide(() => cut.limb([end, [end[0] - 12, end[1] + 22]], look.head === 'lion' ? [20, 2] : [13, 1]), look.head === 'lion' ? look.trim : INK);
   }
 }
+
+type Shape = readonly Pt[];
+/** Head pieces in local units: x forward, y up, about 30 from the centre. */
+const HEADS: Record<Exclude<Head, 'rival' | 'reed' | 'lion'>, { back?: Shape; hide: Shape; dye: Shape; eye: Pt }> = {
+  hero: {
+    back: [[-6, 6], [-34, 12], [-36, 26], [-28, 40], [-12, 50], [6, 52], [22, 44], [14, 18]],
+    hide: [[-12, -16], [3, -19], [11, -13], [10, -7], [18, -3], [11, 3], [14, 14], [4, 21], [-10, 19], [-16, 6]],
+    dye: [[-6, -10], [2, -13], [6, -5], [5, 8], [-4, 11], [-9, 4]],
+    eye: [6, 4],
+  },
+  jackal: {
+    hide: [[-17, -12], [-2, -17], [12, -10], [40, -7], [41, 0], [20, 9], [10, 15], [9, 46], [-2, 18], [-9, 47], [-16, 15], [-21, 2]],
+    dye: [[-8, -9], [10, -5], [30, -3], [14, 5], [2, 10], [-11, 7]],
+    eye: [7, 5],
+  },
+  ox: {
+    hide: [[-22, -12], [-4, -20], [18, -25], [32, -20], [33, -6], [22, 2], [15, 15], [-8, 19], [-24, 8]],
+    dye: [[-12, -8], [4, -13], [18, -17], [24, -10], [10, 2], [-4, 10], [-15, 5]],
+    eye: [8, 5],
+  },
+  fox: {
+    hide: [[-12, -15], [4, -17], [38, -9], [15, 6], [13, 36], [2, 15], [-9, 36], [-14, 7], [-36, -4]],
+    dye: [[-7, -8], [5, -10], [24, -6], [10, 2], [0, 9], [-9, 3], [-22, -3]],
+    eye: [9, 1],
+  },
+  croc: {
+    hide: [[-22, -6], [-18, 13], [-6, 19], [5, 11], [34, 7], [48, 11], [52, 3], [46, -2], [14, -4], [46, -10], [40, -17], [-10, -19]],
+    dye: [[-13, -5], [-11, 7], [-3, 10], [6, 4], [36, 2], [8, -1], [-4, -9]],
+    eye: [-4, 11],
+  },
+  hoopoe: {
+    back: [[-4, 4], [-44, 10], [-30, 17], [-42, 30], [-24, 27], [-28, 46], [-12, 34], [-8, 54], [2, 34], [14, 46], [10, 10]],
+    hide: [[-13, -16], [3, -17], [12, -9], [52, -14], [14, 3], [8, 14], [-6, 17], [-16, 6]],
+    dye: [[-6, -9], [3, -11], [9, -4], [4, 8], [-5, 10], [-10, 3]],
+    eye: [3, 3],
+  },
+  heron: {
+    back: [[-6, 10], [-50, 22], [-66, 12], [-46, 9], [-58, -4], [-8, 0]],
+    hide: [[-9, -44], [7, -42], [6, -16], [14, -6], [66, -10], [16, 7], [6, 17], [-9, 16], [-16, 2], [-10, -16]],
+    dye: [[-4, -36], [2, -36], [1, -12], [8, -3], [2, 9], [-6, 8], [-10, 0], [-5, -14]],
+    eye: [5, 4],
+  },
+  bell: {
+    back: [[-7, 40], [0, 54], [8, 40]],
+    hide: [[-34, -22], [-28, -12], [-24, 16], [-14, 34], [0, 41], [14, 34], [24, 16], [28, -12], [34, -22]],
+    dye: [[-20, -12], [-16, 14], [-8, 27], [0, 31], [8, 27], [16, 14], [20, -12]],
+    eye: [12, 2],
+  },
+  moon: {
+    back: [[-30, -18], [-58, -6], [-40, 0], [-62, 16], [-38, 16], [-50, 36], [-24, 26]],
+    hide: [[6, 50], [-20, 40], [-33, 16], [-31, -10], [-14, -28], [10, -30], [28, -18], [8, -14], [0, -2], [12, 4], [2, 12], [4, 28]],
+    dye: [[-7, 36], [-22, 22], [-24, 0], [-12, -17], [4, -21], [-5, -8], [-6, 10], [-5, 24]],
+    eye: [-9, 9],
+  },
+};
+
+function drawHead(cut: Cutter, at: (q: Pt) => Pt, p: Pose, look: Look, s: number): void {
+  const [hx, hy] = p.head;
+  const lean = Math.atan2(p.head[0] - p.chest[0], p.head[1] - p.chest[1]) * 0.6;
+  const z = 1.16;
+  const rot = (q: Pt): Pt => at([hx + (q[0] * Math.cos(lean) + q[1] * Math.sin(lean)) * z, hy + 4 + (-q[0] * Math.sin(lean) + q[1] * Math.cos(lean)) * z]);
+  const poly = (pts: Shape): void => cut.poly(pts, rot);
+  // Neck, so no head floats.
+  cut.hide(() => cut.limb([p.chest, p.head], [24, 17]));
+  const mane = (out: number, inner: number, n: number): Shape => Array.from({ length: n * 2 }, (_, i): Pt => {
+    const a = (i * Math.PI) / n;
+    const r = i % 2 ? inner : out;
+    return [Math.cos(a) * r - 5, Math.sin(a) * r + 2];
+  });
+  if (look.head === 'reed') {
+    // A sheaf with a mask hung on it.
+    for (let i = 0; i < 7; i++) {
+      const a = 1.05 + i * 0.25;
+      const r = 54 + noise(i * 3) * 12;
+      cut.hide(() => poly([[-4, 0], [Math.cos(a) * r, Math.sin(a) * r], [5, 4]]), i % 2 ? look.trim : INK);
+    }
+    cut.hide(() => poly([[-14, -24], [2, -30], [16, -22], [19, 2], [12, 20], [-6, 22], [-18, 8]]));
+    cut.dye(look.dye, () => poly([[-8, -18], [2, -22], [10, -16], [12, 2], [7, 13], [-4, 14], [-11, 5]]));
+    cut.dye(WHITE, () => poly([[1, 2], [12, 6], [11, 0]]));
+    cut.holes([-3, -10], [9, -12], 4, 1.5, rot);
+    return;
+  }
+  if (look.head === 'lion') {
+    cut.hide(() => poly(mane(44, 27, 13)));
+    cut.dye(look.trim, () => poly(mane(34, 24, 13)));
+    cut.hide(() => poly([[-20, -14], [2, -23], [24, -17], [31, -4], [21, 3], [16, 17], [-4, 23], [-20, 14]]));
+    cut.dye(look.dye, () => poly([[-12, -9], [2, -15], [17, -11], [20, -4], [11, 4], [6, 12], [-4, 15], [-13, 8]]));
+    cut.dye(WHITE, () => poly([[14, -15], [17, -24], [20, -14]]));
+    cut.dye(WHITE, () => poly([[5, 4], [15, 8], [12, 1]]));
+    return;
+  }
+  if (look.head === 'ox') {
+    const horn = (pts: Shape): void => cut.hide(() => strokePathOn(cut, pts.map(rot), [15 * s, 11 * s, 1]), look.trim);
+    horn([[-10, 14], [-42, 26], [-38, 58]]);
+    horn([[8, 14], [38, 30], [30, 60]]);
+  }
+  const h = HEADS[look.head === 'rival' ? 'hero' : look.head];
+  if (h.back) {
+    cut.hide(() => poly(h.back!), look.head === 'heron' ? look.trim : INK);
+    if (look.head === 'hero' || look.head === 'rival') {
+      // The headdress: a fan of dyed rays.
+      for (let i = 0; i < 5; i++) {
+        const a = 1.15 + i * 0.38;
+        const ray = (r: number, off: number): Pt => [-4 + Math.cos(a + off) * r, 12 + Math.sin(a + off) * r];
+        cut.dye(i % 2 ? look.trim : look.dye, () => poly([ray(14, 0), ray(32, -0.13), ray(36, 0), ray(32, 0.13)]));
+      }
+    } else if (look.head === 'hoopoe') {
+      for (const q of [[-35, 12], [-33, 27], [-22, 38], [-7, 45]] as const) cut.holes(q, q, 1, 2.6, rot);
+    }
+  }
+  cut.hide(() => poly(h.hide));
+  cut.dye(look.dye, () => poly(h.dye));
+  const [ex, ey] = h.eye;
+  cut.dye(WHITE, () => poly([[ex - 5, ey - 1], [ex, ey + 4], [ex + 7, ey], [ex + 1, ey - 3]]));
+  const e = rot([ex + 1, ey]);
+  cut.dye(INK, () => cut.dot(e, 1.9 * s));
+  if (look.head === 'croc') {
+    for (let i = 0; i < 6; i++) cut.dye(WHITE, () => poly([[15 + i * 5.4, -2 + (i % 2) * -4], [18 + i * 5.4, -6 + (i % 2) * 3], [20 + i * 5.4, -2 + (i % 2) * -4]]));
+  } else if (look.head === 'fox') {
+    // The second face, looking the other way, is blank: this one lies.
+    cut.dye(WHITE, () => poly([[-13, -3], [-20, 2], [-25, -2], [-18, -5]]));
+  } else if (look.head === 'bell') cut.holes([-25, -17], [25, -17], 8, 2, rot);
+  else if (look.head === 'ox') cut.ring(rot([29, -18]), 6 * s);
+}
+
+const strokePathOn = (cut: Cutter, pts: readonly Pt[], stops: readonly number[]): void => cut.raw((ctx) => strokePath(ctx, curve(pts, 6), stops));
 
 function drawBlade(ctx: CanvasRenderingContext2D, at: (q: Pt) => Pt, p: Pose, look: Look, s: number): void {
   const len = WEAPON_LENGTH[look.weapon];
@@ -243,38 +424,39 @@ function drawBlade(ctx: CanvasRenderingContext2D, at: (q: Pt) => Pt, p: Pose, lo
   const n = Math.sin(p.blade);
   const [hx, hy] = p.handF;
   const along = (d: number, off = 0): Pt => at([hx + c * d - n * off, hy + n * d + c * off]);
+  ctx.lineJoin = 'round';
   if (look.weapon === 'glaive') {
-    brush(ctx, [along(-62), along(len * 0.72)], [6 * s, 6 * s], INK, 0.3, 1);
+    brush(ctx, [along(-62), along(len * 0.72)], [6 * s, 6 * s], INK, 0, 1);
     ctx.beginPath();
-    strokePath(ctx, curve([along(len * 0.66), along(len * 0.86, -4), along(len + 6, 8)], 5), [7 * s, 13 * s, 1], 0, 0);
+    strokePath(ctx, curve([along(len * 0.62), along(len * 0.86, -7), along(len + 6, 12)], 5), [8 * s, 20 * s, 1]);
   } else {
-    brush(ctx, [along(-20), along(4)], [6 * s, 6 * s], INK, 0, 0);
-    const w = look.weapon === 'great' ? 17 : look.weapon === 'short' ? 7.5 : 7;
-    const sag = look.weapon === 'great' ? 2 : 6;
+    brush(ctx, [along(-20), along(4)], [7 * s, 7 * s], INK, 0, 0);
+    // Broad curved blades that read as cut shapes, widest past the middle.
+    const w = look.weapon === 'great' ? 24 : look.weapon === 'short' ? 11 : 12;
+    const sag = look.weapon === 'great' ? 4 : 9;
     ctx.beginPath();
-    strokePath(ctx, curve([along(6), along(len * 0.55, -sag), along(len, 0)], 6), [w * s, w * s, w * s * 0.9, 0.6], 0, 0);
+    strokePath(ctx, curve([along(6), along(len * 0.55, -sag), along(len, 4)], 6), [w * s * 0.55, w * s, w * s * 1.05, 0.6]);
   }
-  ctx.lineJoin = 'miter';
-  ctx.lineWidth = 3.4 * s;
+  ctx.lineWidth = 4 * s;
   ctx.strokeStyle = INK;
   ctx.stroke();
   ctx.fillStyle = look.steel ?? WHITE;
   ctx.fill();
   if (look.weapon !== 'glaive') {
-    const g = look.weapon === 'great' ? 13 : 8;
-    brush(ctx, [along(5, -g), along(5, g)], [5 * s, 5 * s], INK, 0, 0);
+    const g = look.weapon === 'great' ? 15 : 10;
+    brush(ctx, [along(5, -g), along(5, g)], [6 * s, 6 * s], look.trim, 0, 0);
   }
 }
 
-function drawBow(ctx: CanvasRenderingContext2D, at: (q: Pt) => Pt, p: Pose, look: Look, s: number): void {
+function drawBow(ctx: CanvasRenderingContext2D, at: (q: Pt) => Pt, p: Pose, s: number): void {
   const [hx, hy] = p.handF;
   const pull = Math.max(0, hx - p.handB[0] - 30) / 60;
   const top: Pt = [hx - 16 - 9 * pull, hy + 74];
   const low: Pt = [hx - 16 - 9 * pull, hy - 58];
   ctx.beginPath();
-  strokePath(ctx, curve([top, [hx + 4, hy + 34], [hx + 2, hy], [hx + 4, hy - 28], low].map((q) => at(q as Pt)), 5), [3 * s, 8 * s, 8 * s, 8 * s, 3 * s], 0.3 * s, 2);
+  strokePath(ctx, curve([top, [hx + 4, hy + 34], [hx + 2, hy], [hx + 4, hy - 28], low].map((q) => at(q as Pt)), 5), [3 * s, 9 * s, 9 * s, 9 * s, 3 * s]);
   ctx.lineWidth = 4 * s;
-  ctx.strokeStyle = look.edge;
+  ctx.strokeStyle = PAPER;
   ctx.stroke();
   ctx.fillStyle = INK;
   ctx.fill();

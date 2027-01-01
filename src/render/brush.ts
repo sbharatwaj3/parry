@@ -1,10 +1,11 @@
 export type Pt = readonly [number, number];
 
-/** Colours of the paper world. Red is the only accent. */
-export const INK = '#16130f';
-export const PAPER = '#e8e2d3';
-export const WHITE = '#fbf8f0';
-export const RED = '#d3291c';
+/** Colours of the shadow stage: dark hide, lamp-lit cloth, punched light, and the red of a real strike. */
+export const INK = '#1f0a10';
+export const PAPER = '#ffe7ac';
+export const WHITE = '#fff6d8';
+export const RED = '#c9102f';
+export const BRASS = '#e9a62a';
 
 /** Cheap repeatable noise, -1 to 1. */
 export function noise(n: number): number {
@@ -145,29 +146,23 @@ export interface Splat {
   path: Path2D;
 }
 
-/** Ink splatter: one ragged blot, thrown droplets and thin tails. */
+/** Leather chips thrown off by a clash: small diamonds and slivers in a cone. */
 export function makeSplat(seed: number, dir: number): Splat {
   const path = new Path2D();
-  const n = 26;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    const spike = noise(seed + i * 5.7) > 0.45 ? 1.5 : 1;
-    const r = 26 * spike * (1 + 0.3 * noise(seed + i * 1.3));
-    const px = Math.cos(a) * r + dir * 6;
-    const py = Math.sin(a) * r * 0.85;
-    if (i === 0) path.moveTo(px, py);
-    else path.lineTo(px, py);
-  }
-  path.closePath();
-  for (let i = 0; i < 22; i++) {
-    const a = noise(seed + i * 9.1) * 1.25 + (dir < 0 ? Math.PI : 0);
-    const d = 34 + 105 * Math.abs(noise(seed + i * 4.3)) ** 1.4;
-    const s = 1.2 + 6.5 * (1 - d / 150) * Math.abs(noise(seed + i * 7.9));
+  for (let i = 0; i < 20; i++) {
+    const a = noise(seed + i * 9.1) * 1.15 + (dir < 0 ? Math.PI : 0);
+    const d = 18 + 118 * Math.abs(noise(seed + i * 4.3));
+    const r = 2 + 7 * (1 - d / 170) * (0.4 + Math.abs(noise(seed + i * 7.9)));
+    const turn = noise(seed + i * 2.2) * 3;
     const px = Math.cos(a) * d;
     const py = Math.sin(a) * d * 0.8;
-    const tail = 1 + 2.4 * Math.abs(noise(seed + i * 2.2));
-    path.moveTo(px + s, py);
-    path.ellipse(px, py, s * tail, s, a, 0, Math.PI * 2);
+    for (let k = 0; k < 4; k++) {
+      const q = turn + (k * Math.PI) / 2;
+      const m = k % 2 ? r * 0.5 : r * 1.5;
+      if (k === 0) path.moveTo(px + Math.cos(q) * m, py + Math.sin(q) * m);
+      else path.lineTo(px + Math.cos(q) * m, py + Math.sin(q) * m);
+    }
+    path.closePath();
   }
   return { path };
 }

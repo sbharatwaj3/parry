@@ -41,7 +41,7 @@ window.addEventListener('error', (e) => {
 window.addEventListener('unhandledrejection', (e) => fail(e.reason));
 
 async function main(): Promise<void> {
-  const fonts = Promise.all([document.fonts.load('40px "Reggae One"'), document.fonts.load('700 16px "Zen Kaku"'), document.fonts.load('500 16px "Zen Kaku"')]);
+  const fonts = Promise.all([document.fonts.load('40px Rakkas'), document.fonts.load('700 16px "Alegreya Sans"'), document.fonts.load('500 16px "Alegreya Sans"')]);
   // A missing font is not worth waiting for.
   await Promise.race([fonts.catch(() => undefined), new Promise((r) => setTimeout(r, 2500))]);
   const app = new App(document.querySelector<HTMLElement>('#ui')!, document.querySelector<HTMLCanvasElement>('#stage')!);
