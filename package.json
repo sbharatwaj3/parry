@@ -1,7 +1,7 @@
 {
   "name": "parry-game",
   "version": "1.0.0",
-  "description": "Parry: a 90 second ink-brush duel. Wait for the glint, parry, strike back.",
+  "description": "Parry: a 90 second shadow-puppet duel. Wait for the glint, parry, strike back.",
   "type": "module",
   "private": true,
   "license": "MIT",

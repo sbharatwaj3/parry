@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Parry
-Comment=A 90 second ink-brush duel
+Comment=A 90 second shadow-puppet duel
 Exec=sh -c "cd \\"\\$(dirname \\"\\$1\\")/..\\" && exec node bin/parry.mjs" parry %k
 Terminal=true
 Categories=Game;ActionGame;
