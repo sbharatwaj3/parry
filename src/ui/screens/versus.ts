@@ -17,8 +17,8 @@ export function versusView(app: App): View {
   const el = page(app, 'versus', '2 Players',
     h('p', { class: 'lead' }, `One keyboard, two blades. First to land ${VS_LIVES} hits wins.`),
     h('div', { class: 'split even' },
-      h('section', {}, h('h2', {}, 'White, on the left'), h('dl', { class: 'facts' }, ...cell('W', 'Strike high'), ...cell('S', 'Strike low'), ...cell('A', 'Parry high'), ...cell('D', 'Block low'))),
-      h('section', {}, h('h2', {}, 'Black, on the right'), h('dl', { class: 'facts' }, ...cell('↑', 'Strike high'), ...cell('↓', 'Strike low'), ...cell('←', 'Parry high'), ...cell('→', 'Block low')))),
+      h('section', {}, h('h2', {}, 'Left player'), h('dl', { class: 'facts' }, ...cell('W', 'Strike high'), ...cell('S', 'Strike low'), ...cell('A', 'Parry high'), ...cell('D', 'Block low'))),
+      h('section', {}, h('h2', {}, 'Right player'), h('dl', { class: 'facts' }, ...cell('↑', 'Strike high'), ...cell('↓', 'Strike low'), ...cell('←', 'Parry high'), ...cell('→', 'Block low')))),
     h('p', {}, 'Press strike again before the glint to pull the blow: that is your feint. A perfect parry makes your next strike faster.'),
     coarse() ? h('p', { class: 'faint' }, 'This mode needs a keyboard.') : null,
     h('div', { class: 'row' }, go));
@@ -68,7 +68,7 @@ export function versusPlayView(app: App): View {
         app.audio.stopMusic();
         app.audio.finisher();
         const again = button('Again', begin, { kind: 'main', id: 'again' });
-        box.replaceChildren(h('h2', {}, `${e.seat === 0 ? 'White' : 'Black'} wins`), h('div', { class: 'row' }, again, button('Menu', () => app.home(), { id: 'menu' })));
+        box.replaceChildren(h('h2', {}, `${e.seat === 0 ? 'Left' : 'Right'} wins`), h('div', { class: 'row' }, again, button('Menu', () => app.home(), { id: 'menu' })));
         setTimeout(() => again.focus(), 700);
       }
     }

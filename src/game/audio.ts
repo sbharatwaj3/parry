@@ -204,6 +204,13 @@ export class AudioEngine {
     for (const [i, f] of [311, 466, 622, 932].entries()) this.tone(this.sfx, t + 0.05 + i * 0.05, f, f, 2.2, 0.11);
   }
 
+  /** A lamp catches again. */
+  mend(): void {
+    const ctx = this.ready();
+    if (!ctx) return;
+    for (const [i, f] of [415, 622, 830].entries()) this.tone(this.sfx, ctx.currentTime + i * 0.07, f, f * 1.01, 0.5, 0.14);
+  }
+
   /** The warning before each hit. Low attacks sound lower, fakes sound hollow. */
   glint(kind: Move | 'fake'): void {
     const ctx = this.ready();

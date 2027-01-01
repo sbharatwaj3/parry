@@ -1,3 +1,4 @@
+import { SAVE_VERSION } from '../../src/core/save';
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { newSave } from '../../src/core/save';
@@ -173,7 +174,7 @@ describe('a save that will not load', () => {
     expect(at()).toBe('broken');
     click('repair');
     expect(at()).toBe('title');
-    expect(stored().version).toBe(3);
+    expect(stored().version).toBe(SAVE_VERSION);
     expect(localStorage.getItem('parry-save-old')).toBe(raw);
   });
   it('Reset starts fresh', () => {
@@ -185,7 +186,7 @@ describe('a save that will not load', () => {
   it('an old version is upgraded without a word', () => {
     boot(JSON.stringify({ version: 1, name: 'Ash', best: 4000, sound: true }));
     expect(at()).toBe('title');
-    expect(stored()).toMatchObject({ version: 3, profile: { name: 'Ash' }, totals: { bestScore: 4000 } });
+    expect(stored()).toMatchObject({ version: SAVE_VERSION, profile: { name: 'Ash' }, totals: { bestScore: 4000 } });
   });
 });
 

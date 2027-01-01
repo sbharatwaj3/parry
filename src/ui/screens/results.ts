@@ -1,7 +1,8 @@
-import { STAGES } from '../../core/campaign';
+import { STAGES, stage } from '../../core/campaign';
 import { dayNumber } from '../../core/daily';
 import { triesLeft } from '../../core/save';
-import { MEDAL_NAME } from '../../core/score';
+import { nextGoal } from '../../core/goal';
+import { MEDAL_NAME, MEDAL_SCORE } from '../../core/score';
 import { clockText, shareDaily, shareOther } from '../../core/share';
 import { ReplayView } from '../../game/replay';
 import { helpButton, type App, type ViewFactory } from '../app';
@@ -69,6 +70,23 @@ export function resultsView(o: Outcome): ViewFactory {
       const next = round.mode === 'endless' ? endlessRound(seed) : round.mode === 'rush' ? rushRound(0, seed) : round.mode === 'dojo' ? dojoRound(round.kind ?? 'mixed', round.rate ?? 1, seed) : round;
       app.replace(playView(next));
     };
+    // What to chase next. A failed stage is measured in time or posture, everything else in points.
+    const sec = (ms: number): number => Math.floor(ms / 1000);
+    const whole = failed ? stage(round.stage!).seconds : 0;
+    const goal = round.mode === 'dojo' || round.mode === 'rush' ? null
+      : round.mode === 'endless' ? (() => {
+        const best = app.save.endless.bestMs;
+        const short = Math.max(1, Math.ceil((best - tally.timeMs) / 1000));
+        return tally.timeMs >= best ? { text: 'Your longest stand yet. Now beat it.', at: 1, close: false } : { text: `${short} ${short === 1 ? 'second' : 'seconds'} short of your longest`, at: tally.timeMs / best, close: short <= 10 };
+      })()
+        : failed && !round.bossName ? { text: `${whole - sec(tally.timeMs)} seconds from clearing it`, at: sec(tally.timeMs) / whole, close: whole - sec(tally.timeMs) <= 8 }
+          : failed ? { text: `${o.bossLeft}% of its posture left`, at: 1 - o.bossLeft / 100, close: o.bossLeft <= 20 }
+            : nextGoal(run.score, run.medal, tally, round.mode !== 'campaign');
+    const ticks = !failed && !noMedals && run.score < MEDAL_SCORE.gold;
+    const chase = goal === null ? null : h('div', { class: `chase${goal.close ? ' close' : ''}` },
+      h('p', {}, goal.close ? h('b', {}, 'So close. ') : null, goal.text),
+      h('div', { class: 'track', attrs: { 'aria-hidden': true } }, h('i', { style: `width:${Math.round(Math.min(1, ticks ? run.score / MEDAL_SCORE.gold : goal.at) * 100)}%` }),
+        ...(ticks ? (['bronze', 'silver', 'gold'] as const).map((m) => h('u', { class: run.score >= MEDAL_SCORE[m] ? 'on' : '', style: `left:${(MEDAL_SCORE[m] / MEDAL_SCORE.gold) * 100}%` })) : [])));
     const buttons: HTMLElement[] = [];
     if (round.mode === 'campaign' && o.cleared && round.stage! < STAGES.length) {
       buttons.push(button(`Next: ${STAGES[round.stage!]!.name}`, () => app.replace(playView(stageRound(round.stage! + 1))), { kind: 'main', id: 'next' }));
@@ -78,6 +96,7 @@ export function resultsView(o: Outcome): ViewFactory {
     if (left === null) buttons.push(button('Play again', again, { kind: buttons.length ? 'plain' : 'main', id: 'again' }));
     else if (left > 0 && sameDay) buttons.push(button(`Play again, ${left} left`, again, { kind: 'main', id: 'again' }));
     else buttons.push(button('Practise this duel', () => app.replace(playView(archiveRound(round.day!))), { kind: 'main', id: 'again' }));
+    if (failed) buttons.push(button('Slower', () => app.replace(playView({ ...stageRound(round.stage!), rate: 0.85 })), { id: 'slower', label: 'Try this stage at 85% speed. Bronze at most' }));
     buttons.push(button('Share', () => void share(app, shareText(o)), { id: 'share' }));
     buttons.push(button('Menu', () => app.home(), { id: 'menu' }));
     buttons[0]!.dataset['first'] = '';
@@ -89,10 +108,11 @@ export function resultsView(o: Outcome): ViewFactory {
       h('div', { class: 'body' },
         h('div', { class: 'result' },
           h('section', { class: 'result-a' },
-            h('p', { class: 'label' }, failed ? 'Overwhelmed' : o.label),
+            h('p', { class: 'label' }, failed ? (goal?.close ? 'Nearly' : 'The lamps went out') : o.label),
             h('p', { class: 'lead' }, headline),
             score,
-            !tally.survived && run.score < 1500 && round.mode !== 'rush' ? h('p', { class: 'hint' }, 'Too quick? The dojo lets you slow time down.') : null,
+            chase,
+            o.lesson ? h('p', { class: 'hint' }, o.lesson) : null,
             o.newBest && run.score >= 500 ? h('p', { class: 'newbest' }, 'New best') : null,
             h('dl', { class: 'numbers' }, fact('Perfect parries', `${tally.perfect}/${seen}`), fact('Best combo', String(tally.bestCombo)), fact('Counters', String(tally.counters)), fact('Damage', tally.damage === 0 ? 'None' : hearts(tally.damage))),
             round.mode === 'rush' ? null : h('p', { class: 'parts faint' }, `Parries ${fmt(parts.parries)}, counters ${fmt(parts.counters)}${round.mode === 'endless' ? '' : `, no-damage bonus ${fmt(parts.clean)}`}, time ${fmt(parts.time)}`)),

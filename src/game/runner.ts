@@ -281,7 +281,8 @@ export class Runner {
       else if (e.outcome === 'good') this.audio.good();
       else if (e.outcome === 'late') this.audio.late();
       else if (e.outcome === 'miss') this.audio.hit();
-    } else if (e.type === 'counter') this.audio.counter(e.kill);
+    } else if (e.type === 'mend') this.audio.mend();
+    else if (e.type === 'counter') this.audio.counter(e.kill);
     else if (e.type === 'whiff') this.audio.whoosh(0.8);
     else if (e.type === 'dodge') this.audio.whoosh(1.2);
   }

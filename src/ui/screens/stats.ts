@@ -25,7 +25,7 @@ export function statsView(app: App): View {
       fact('Rounds', fmt(s.totals.rounds))),
     h('section', {}, h('h2', {}, 'Medals'),
       h('div', { class: 'medal-row' }, ...(['bronze', 'silver', 'gold', 'mirror'] as const).map((t) => h('div', { class: m[t] === 0 ? 'none' : '' }, medalEl(t, 62), h('b', {}, String(m[t])), h('span', {}, MEDAL_NAME[t])))),
-      h('p', { class: 'faint' }, 'Mirror: 90 seconds, no hits taken, and a combo of 50 or more.')),
+      h('p', { class: 'faint' }, 'Mirror: 90 seconds, no hits taken, and at most four parries short of perfect.')),
     h('section', {}, h('h2', {}, 'Campaign'),
       h('div', { class: 'meter', attrs: { role: 'progressbar', 'aria-valuenow': cleared, 'aria-valuemax': 20, 'aria-label': 'Campaign progress' } }, h('i', { style: `width:${cleared * 5}%` })),
       h('p', {}, `${cleared} of 20 stages cleared`)),

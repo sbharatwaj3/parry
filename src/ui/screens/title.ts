@@ -1,5 +1,6 @@
 import { WEEKDAY_MOOD, WEEKDAY_NAMES, dayNumber, weekday } from '../../core/daily';
-import { nextStage } from '../../core/campaign';
+import { clearedCount, nextStage } from '../../core/campaign';
+import { clockText } from '../../core/share';
 import { demoPattern } from '../../core/modes';
 import { dailyStreak, triesLeft } from '../../core/save';
 import { DAY_THEMES } from '../../render/backdrop';
@@ -50,21 +51,26 @@ export function titleView(app: App): View {
       ? `Day ${dayNumber(today)}, ${WEEKDAY_NAMES[wd]!}: ${WEEKDAY_MOOD[wd]!.toLowerCase()}. ${left} ${left === 1 ? 'try' : 'tries'} left`
       : `Day ${dayNumber(today)} is done. More modes below`;
 
+  const tag = (name: string, note: string, f: ViewFactory, id: string): HTMLElement => button([name, h('small', {}, note)], go(f), { id, label: `${name}. ${note}`, class: 'tag' });
+  const cleared = clearedCount(s.campaign);
+  const best = s.endless.bestMs;
   const el = h('main', { class: 'title', attrs: { 'aria-label': 'Parry' } },
     h('div', { class: 'title-corner' }, helpButton(app)),
-    h('div', { class: 'title-main' },
-      h('h1', { class: 'logo-h' }, logo),
+    h('h1', { class: 'logo-h' }, logo),
+    h('nav', { class: 'wing wing-l', attrs: { 'aria-label': 'Main shows' } },
+      tag('Daily', left > 0 ? `${left} of 3 tries left` : 'Done for today', dailyView, 'daily'),
+      tag('Campaign', stage && stage > 1 ? `Stage ${stage} next` : cleared === 20 ? 'All 20 cleared' : '20 stages, 4 bosses', campaignView, 'campaign'),
+      tag('Endless', best > 0 ? `Longest ${clockText(best)}` : 'Until the lamps go out', endlessView, 'endless'),
+      tag('Boss Rush', 'Four in a row', rushView, 'rush')),
+    h('nav', { class: 'wing wing-r', attrs: { 'aria-label': 'Side shows' } },
+      tag('Dojo', 'Any foe, slowed down', dojoView, 'dojo'),
+      tag('2 Players', 'One keyboard', versusView, 'versus'),
+      tag('Ladder', 'This week', ladderView, 'ladder'),
+      tag('Archive', 'Past days', archiveView, 'archive')),
+    h('div', { class: 'front' },
+      play,
+      h('p', { class: 'under' }, under, streak > 1 ? h('span', { class: 'streak' }, `${streak} day streak`) : null),
       h('p', { class: 'howto' }, 'Wait for the glint, parry, strike back.'),
-      h('div', { class: 'play-row' }, play, h('p', { class: 'under' }, under, streak > 1 ? h('span', { class: 'streak' }, `${streak} day streak`) : null)),
-      h('nav', { class: 'modes', attrs: { 'aria-label': 'Modes' } },
-        button('Daily', go(dailyView), { id: 'daily' }),
-        button(['Campaign', stage && stage > 1 ? h('small', {}, `stage ${stage}`) : null], go(campaignView), { id: 'campaign' }),
-        button('Endless', go(endlessView), { id: 'endless' }),
-        button('Dojo', go(dojoView), { id: 'dojo' }),
-        button('Archive', go(archiveView), { id: 'archive' }),
-        button('Boss Rush', go(rushView), { id: 'rush' }),
-        button('Ladder', go(ladderView), { id: 'ladder' }),
-        button('2 Players', go(versusView), { id: 'versus' })),
       h('nav', { class: 'minor', attrs: { 'aria-label': 'You' } },
         button('Stats', go(statsView), { kind: 'small', id: 'stats' }),
         button('Profile', go(profileView), { kind: 'small', id: 'profile' }),

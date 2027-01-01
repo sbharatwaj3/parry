@@ -57,7 +57,7 @@ describe('results', () => {
     click('daily', 'begin');
     fight(done, () => null);
     expect(text()).toMatch(/You fell at/);
-    expect(text()).toMatch(/dojo lets you slow time/);
+    expect(text()).toMatch(/The Jackal got you 4 times\. .*stay on that side/);
     expect(document.querySelector('.replay')).toBeNull();
     expect(find('again')!.textContent).toBe('Play again, 2 left');
     click('again');
@@ -91,6 +91,16 @@ describe('results', () => {
     expect(find('next')).toBeNull();
     click('back');
     expect(find('stage-2')!.disabled).toBe(true);
+  });
+  it('a failed stage can be tried slower, for bronze and the next stage', () => {
+    boot(veteran());
+    click('campaign', 'stage-1');
+    fight(done, () => null);
+    click('slower');
+    expect(at()).toBe('play');
+    fight(done);
+    expect(stored().campaign[1]!.medal).toBe('bronze');
+    expect(find('next')).not.toBeNull();
   });
   it('a boss can be broken', () => {
     boot(veteran({ campaign: { 4: { medal: 'gold', score: 9000 } } }));
@@ -171,7 +181,7 @@ describe('two players', () => {
       if (i % 12 === 0) key('KeyW');
       wait(100);
     }
-    expect(text()).toMatch(/White wins/i);
+    expect(text()).toMatch(/Left wins/i);
     click('again');
     expect(at()).toBe('versus-play');
     key('Escape');

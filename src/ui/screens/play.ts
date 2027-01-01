@@ -2,6 +2,7 @@ import { stage } from '../../core/campaign';
 import { triesLeft, record, beginDaily, type Finished, type Run } from '../../core/save';
 import { MEDAL_ORDER, FULL_HP, HEART_UNITS, emptyTally, labelFor, medalFor, type ScoreParts, type Tally } from '../../core/score';
 import type { Press, Sim, SimConfig, SimEvent } from '../../core/sim';
+import { lesson } from '../../core/goal';
 import { bestMoment } from '../../core/moment';
 import type { Session, Moment } from '../../game/runner';
 import type { ReplayData } from '../../game/replay';
@@ -28,6 +29,10 @@ export interface Outcome {
   cleared: boolean;
   bosses: number;
   replay: ReplayData | null;
+  /** Boss posture still standing, in percent. */
+  bossLeft: number;
+  /** What did the damage, in one line. */
+  lesson: string | null;
 }
 
 export function sum(a: Tally, b: Tally): Tally {
@@ -40,7 +45,7 @@ export function sum(a: Tally, b: Tally): Tally {
 }
 
 /** Work out the result, store it, and prepare the replay. */
-export function conclude(app: App, round: Round, sim: Pick<Sim, 'tally' | 'score' | 'presses'>, moments: Moment[], config: Omit<SimConfig, 'pattern'>, carry: Carry | null): Outcome {
+export function conclude(app: App, round: Round, sim: Pick<Sim, 'tally' | 'score' | 'presses'> & Partial<Pick<Sim, 'pattern' | 'results' | 'bossHp' | 'bossMax'>>, moments: Moment[], config: Omit<SimConfig, 'pattern'>, carry: Carry | null): Outcome {
   const survived = sim.tally.survived;
   const own = sim.score();
   const bosses = round.rush ? round.rush.i + (survived ? 1 : 0) : 0;
@@ -53,6 +58,8 @@ export function conclude(app: App, round: Round, sim: Pick<Sim, 'tally' | 'score
   let medal = medalFor(parts.total, tally, mirrorOk);
   // Medals belong to duels you finish. Dying early in a stage earns none.
   if (round.mode === 'campaign' && !survived) medal = 'none';
+  // A slowed stage still opens the next one, but the better medals want full speed.
+  else if (round.mode === 'campaign' && (round.rate ?? 1) < 1 && medal !== 'none') medal = 'bronze';
   const run: Run = { score: parts.total, medal, combo: tally.bestCombo, perfect: tally.perfect, damage: tally.damage };
   const presses: Press[] = [...sim.presses];
   const fin: Finished = {
@@ -66,6 +73,8 @@ export function conclude(app: App, round: Round, sim: Pick<Sim, 'tally' | 'score
   const span = bestMoment(moments);
   return {
     round, run, tally, parts, label: labelFor(parts.total, tally), newBest: r.newBest, cleared, bosses,
+    bossLeft: sim.bossMax ? Math.ceil(((sim.bossHp ?? 0) / sim.bossMax) * 100) : 0,
+    lesson: sim.pattern && sim.results ? lesson(sim.pattern, sim.results) : null,
     replay: span ? { pattern: round.pattern, config, presses, from: span.from, to: span.to, theme: round.theme } : null,
   };
 }
